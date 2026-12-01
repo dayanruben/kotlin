@@ -30,13 +30,11 @@ import org.jetbrains.kotlin.ir.util.KotlinMangler
 import org.jetbrains.kotlin.ir.util.ModuleVisibilityProvider
 import org.jetbrains.kotlin.ir.util.SymbolTable
 import org.jetbrains.kotlin.ir.util.canBeReferencedFromOtherFiles
-import org.jetbrains.kotlin.ir.util.isClassSignature
 import org.jetbrains.kotlin.ir.util.render
 import org.jetbrains.kotlin.ir.util.toIdSignature
 import org.jetbrains.kotlin.library.KotlinLibrary
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.CallableId
-import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.utils.pollFirst
 import org.jetbrains.kotlin.utils.putToMultiMap
@@ -72,6 +70,23 @@ abstract class KotlinIrLinker(
 
     @IrLinkerInternalApi
     val fileEntryDeserializer = FileEntryDeserializer(irInterner)
+
+    /** The current linker state. */
+    private val state = IrLinkerState(INITIALIZING)
+
+    /**
+     * Completes the initialization of the linker: no more module deserializers can be registered,
+     * and symbols can be requested from now on.
+     *
+     * Must be called after the last [createAndRegisterModuleDeserializer] call.
+     */
+    fun finalizeInitialization() {
+        state.switchTo(LINKING)
+
+        for (moduleDeserializer in allModuleDeserializers) {
+            moduleDeserializer.finalizeInitialization()
+        }
+    }
 
     protected val fileLocalSymbolProvider = object : FileLocalSymbolProvider {
         override fun referenceSimpleFunction(file: IrFile, signature: IdSignature.FileLocalSignature): IrSimpleFunctionSymbol =
@@ -132,16 +147,14 @@ abstract class KotlinIrLinker(
 
     open val moduleDependencyTracker: IrModuleDependencyTracker get() = IrModuleDependencyTracker.DISABLED
 
-    // Represents the fact that the linkage process was finished.
-    // In case if a symbol was asked after deserialization, we would like to make sure that it is correctly and fully linked.
-    private var finished = false
-
     @IrLinkerInternalApi
     fun deserializeOrReturnUnboundIrSymbolIfPartialLinkageEnabled(
         idSignature: IdSignature,
         symbolKind: BinarySymbolData.SymbolKind,
         moduleDeserializer: IrModuleDeserializer,
     ): IrSymbol {
+        state.checkInitializationCompleted()
+
         check(idSignature.canBeReferencedFromOtherFiles) {
             "An attempt to run a lookup in IR linker for a signature that is supposed to be limited to the single file: ${idSignature::class.java.simpleName}, ${idSignature.render()}"
         }
@@ -186,7 +199,7 @@ abstract class KotlinIrLinker(
         // Note: It might happen that the top-level symbol still exists in KLIB, but nested symbol has been removed.
         // Then the `actualModuleDeserializer` will be non-null, but `actualModuleDeserializer.tryDeserializeIrSymbol()` call
         // might return null (like KonanInteropModuleDeserializer does) or non-null unbound symbol (like JsModuleDeserializer does).
-        val symbol: IrSymbol? = actualModuleDeserializer?.tryDeserializeIrSymbol(idSignature, symbolKind)
+        val symbol: IrSymbol? = actualModuleDeserializer?.findAndEnqueueSymbolOrNull(idSignature and symbolKind)
 
         return if (symbol != null) {
             moduleDependencyTracker.trackDependency(
@@ -198,9 +211,6 @@ abstract class KotlinIrLinker(
         } else
             referenceDeserializedSymbol(symbolTable, null, symbolKind, idSignature)
     }
-
-    private fun resolveModuleDeserializer(idSignature: IdSignature): IrModuleDeserializer? =
-        firstModuleDeserializerOrNull(idSignature.packageFqName()) { idSignature in it }
 
     /**
      * Returns the first module deserializer that may define declarations in the package [packageFqName]
@@ -267,6 +277,8 @@ abstract class KotlinIrLinker(
      * Must be called before [finalizeIrLinkage], which handles the symbols that remain unbound.
      */
     fun drainDeserializationQueue() {
+        state.checkInitializationCompleted()
+
         // Deserializing a reference may lead to new unbound references, so we loop until none are left.
         var unbound: Set<IrSymbol> = emptySet()
         do {
@@ -275,8 +287,7 @@ abstract class KotlinIrLinker(
             for (symbol: IrSymbol in unbound) {
                 // Symbol could get bound as a side effect of deserializing other symbols.
                 if (!symbol.isBound && triedToDeserializeDeclarationForSymbol.add(symbol)) {
-                    val signature = symbol.signature ?: continue
-                    getSymbolAndPutIntoQueue(signature, symbol.kind())
+                    findAndEnqueueSymbolOrNull(symbol.signatureAndKindOrNull ?: continue)
                 }
             }
             deserializeAllReachableTopLevels()
@@ -284,61 +295,73 @@ abstract class KotlinIrLinker(
         } while (unbound != prevUnbound)
     }
 
-    private fun findDeserializedDeclarationForSymbol(symbol: IrSymbol): Boolean {
-        if (!triedToDeserializeDeclarationForSymbol.add(symbol)) return false
-
-        val signature = symbol.signature ?: return false
-        val moduleDeserializer = resolveModuleDeserializer(signature)
-            ?: return false
-        moduleDeserializer.declareIrSymbol(symbol)
-
-        deserializeAllReachableTopLevels()
-
-        return symbol.isBound
-    }
-
     protected open fun createTypeSystemContext(irBuiltIns: IrBuiltIns): IrTypeSystemContext = IrTypeSystemContextImpl(irBuiltIns)
 
-    override fun getDeclaration(symbol: IrSymbol): IrDeclaration? =
-        deserializeOrResolveDeclaration(symbol)
+    override fun getDeclaration(symbol: IrSymbol): IrDeclaration? {
+        state.checkInitializationCompleted()
 
-    private fun deserializeOrResolveDeclaration(symbol: IrSymbol): IrDeclaration? {
-        if (!symbol.isBound) {
-            try {
-                if (!findDeserializedDeclarationForSymbol(symbol)) return null
-            } catch (e: IrSymbolTypeMismatchException) {
-                SymbolTypeMismatch(e).raiseIssue(errorCallback)
-            }
+        if (!symbol.isBound && triedToDeserializeDeclarationForSymbol.add(symbol)) {
+            findAndEnqueueSymbolOrNull(symbol.signatureAndKindOrNull ?: return null)
+            deserializeAllReachableTopLevels()
         }
 
-        if (!symbol.isBound) return null
-
-        //assert(symbol.isBound) {
-        //    "getDeclaration: symbol $symbol is unbound, descriptor = ${symbol.descriptor}, signature = ${symbol.signature}"
-        //}
-
-        return symbol.owner as IrDeclaration
+        return if (symbol.isBound) symbol.owner as IrDeclaration else null
     }
 
     /**
-     * Retrieves the symbol associated with the given signature and kind.
+     * Looks up the symbol with the given [signature] and [kind] in the modules known to this linker
+     * and schedules the corresponding declaration for deserialization.
      *
-     * It is guaranteed that the returned symbol is not null if such a symbol belongs to the module represented by the current deserializer.
-     * The returned symbol may be unbound (and put in the deserialization queue to be deserialized later).
+     * The symbol is taken from the first module that contains [signature].
+     * Whether the declaration is already deserialized when this function returns depends on the linkage phase:
+     * - Before [finalizeIrLinkage]: the declaration is only put into the deserialization queue, so the returned symbol
+     *   may be unbound. It becomes bound when the queue is processed, see [deserializeAllReachableTopLevels]
+     *   and [drainDeserializationQueue].
+     * - After [finalizeIrLinkage]: the queue is processed immediately, so the returned symbol is bound.
      *
-     * However, it is guaranteed that the returned symbol is always bound if [getSymbolAndPutIntoQueue] is called after the
-     * main part of the deserialization process has been finished, i.e. after [finalizeIrLinkage] was called.
-     *
-     * @return The symbol for the given signature and kind if successfully found; otherwise, null.
+     * @return The symbol, or `null` if none of the modules contains a declaration with the given [signature].
      */
     fun getSymbolAndPutIntoQueue(signature: IdSignature, kind: BinarySymbolData.SymbolKind): IrSymbol? {
-        // TODO (KT-91417): Need to make it without an excessive IrModuleDeserializer.contains() call!
-        val moduleDeserializer = resolveModuleDeserializer(signature) ?: return null
-        return moduleDeserializer.tryDeserializeIrSymbol(signature, kind).also {
-            if (finished) deserializeAllReachableTopLevels()
+        state.checkInitializationCompleted()
+
+        val symbol = findAndEnqueueSymbolOrNull(signature and kind)
+        if (symbol != null && state.isFinalized) deserializeAllReachableTopLevels()
+
+        return symbol
+    }
+
+    /**
+     * Looks up the symbol with the given [SignatureAndKind.signature] and [SignatureAndKind.kind] in the modules known to this linker
+     * and schedules the corresponding declaration for deserialization.
+     *
+     * The symbol is taken from the first module that contains [SignatureAndKind].
+     *
+     * @return The symbol, or `null` if none of the modules contains a declaration with the given [SignatureAndKind].
+     */
+    private fun findAndEnqueueSymbolOrNull(signatureAndKind: SignatureAndKind): IrSymbol? {
+        return firstNotNullOfModuleDeserializersOrNull(signatureAndKind.packageFqName) { moduleDeserializer ->
+            moduleDeserializer.findAndEnqueueSymbolOrNull(signatureAndKind)
         }
     }
 
+    /**
+     * Looks up the symbol with the given [SignatureAndKind.signature] and [SignatureAndKind.kind] in the modules known to this linker
+     * and schedules the corresponding declaration for deserialization. Works the same way as [findAndEnqueueSymbolOrNull],
+     * except that it never returns `null`.
+     *
+     * If none of the modules contains a declaration with the given [SignatureAndKind], the symbol is only referenced in [symbolTable]
+     * and nothing is scheduled for deserialization. The linker has no declaration for such a symbol, so it stays unbound until
+     * the partial linkage handles it in [finalizeIrLinkage].
+     *
+     * @return The symbol found in one of the modules, or the symbol referenced in [symbolTable] if there is no such declaration.
+     */
+    @IrLinkerInternalApi
+    fun findAndEnqueueSymbolOrUnbound(signatureAndKind: SignatureAndKind): IrSymbol {
+        state.checkInitializationCompleted()
+
+        return findAndEnqueueSymbolOrNull(signatureAndKind)
+            ?: referenceDeserializedSymbol(symbolTable, signatureAndKind)
+    }
 
     /**
      * Drops everything interned by [irInterner] during IR deserialization to free memory.
@@ -357,7 +380,7 @@ abstract class KotlinIrLinker(
      * Must be called after [drainDeserializationQueue]. Declarations requested later are linked right at deserialization.
      */
     fun finalizeIrLinkage(irBuiltIns: IrBuiltIns) {
-        finished = true
+        state.switchTo(FINALIZED)
 
         // We have to exclude classifiers with unbound symbols in supertypes and in type parameter upper bounds from F.O. generation
         // to avoid failing with `Symbol for <signature> is unbound` error or generating fake overrides with incorrect signatures.
@@ -380,6 +403,8 @@ abstract class KotlinIrLinker(
         kotlinLibrary: KotlinLibrary?,
         strategyResolver: DeserializationStrategyResolver,
     ): IrModuleDeserializer {
+        state.checkInitializationInProgress()
+
         val moduleFragment = IrModuleFragmentImpl(moduleDescriptor)
         moduleFragment.kotlinLibrary = kotlinLibrary
         moduleFragment.friendLibraries = friendModules[kotlinLibrary]?.toSet().orEmpty()
@@ -446,74 +471,6 @@ abstract class KotlinIrLinker(
             moduleDeserializersByPackageName[callableId.packageName]?.collectMatchingSignatures()
             moduleDeserializersWithUnknownPackageNames.collectMatchingSignatures()
         }
-    }
-}
-
-/**
- * A key for looking up a declaration (or its symbol) in the linker: the [signature] tells which declaration
- * it is, and the [kind] tells what kind of declaration (and so what kind of [IrSymbol]) is expected.
- *
- * Unlike [TopLevelCallableIdAndKind], which may correspond to several overloaded callables,
- * a [SignatureAndKind] denotes exactly one declaration.
- */
-data class SignatureAndKind(val signature: IdSignature, val kind: BinarySymbolData.SymbolKind) {
-    override fun toString() = "${signature.render()}, kind=$kind"
-}
-
-/**
- * A key for looking up top-level callables (functions or properties) in a module by their [CallableId].
- *
- * A [CallableId] alone does not identify a single declaration: there can be several overloaded functions
- * with the same [CallableId], and a function and a property can share the same [CallableId] too.
- * So [kind] is used to tell functions from properties, and a single [TopLevelCallableIdAndKind]
- * may still correspond to multiple [IdSignature]s (one per overload).
- *
- * @property callableId The package FQ name and the name of the top-level callable.
- * @property kind The kind of the callable. Only [BinarySymbolData.SymbolKind.FUNCTION_SYMBOL] and
- *   [BinarySymbolData.SymbolKind.PROPERTY_SYMBOL] are allowed.
- */
-data class TopLevelCallableIdAndKind(val callableId: CallableId, val kind: BinarySymbolData.SymbolKind) {
-    val packageFqName: FqName get() = callableId.packageName
-
-    constructor(signature: IdSignature.CommonSignature, kind: BinarySymbolData.SymbolKind) : this(
-        callableId = signature.checkSignature().toCallableId(),
-        kind = kind,
-    )
-
-    constructor(symbol: IrSymbol) : this(
-        callableId = symbol.getCallableSignatureOrFail().toCallableId(),
-        kind = symbol.kind(),
-    )
-
-    init {
-        require(callableId.className == null && callableId.classId == null) {
-            "Can not create ${TopLevelCallableIdAndKind::class.java.simpleName} for a class member: $kind, $callableId"
-        }
-
-        require(kind == BinarySymbolData.SymbolKind.FUNCTION_SYMBOL || kind == BinarySymbolData.SymbolKind.PROPERTY_SYMBOL) {
-            "Can not create ${TopLevelCallableIdAndKind::class.java.simpleName} for unsupported symbol kind: $kind, $callableId"
-        }
-    }
-
-    override fun toString() = "$callableId, kind=$kind"
-
-    companion object {
-        private fun IrSymbol.getCallableSignatureOrFail(): IdSignature.CommonSignature {
-            when (val signature = signature) {
-                is IdSignature.CommonSignature -> return signature.checkSignature()
-                null -> error("Can not create ${TopLevelCallableIdAndKind::class.java.simpleName}, no signature in symbol $this")
-                else -> error("Can not create ${TopLevelCallableIdAndKind::class.java.simpleName} for symbol $this, unexpected signature type: ${signature::class.java.simpleName}, $signature")
-            }
-        }
-
-        private fun IdSignature.CommonSignature.checkSignature(): IdSignature.CommonSignature {
-            check(!isClassSignature()) { "Can not create ${TopLevelCallableIdAndKind::class.java.simpleName} for class signature $this" }
-            check(nameSegments.size == 1) { "Can not create ${TopLevelCallableIdAndKind::class.java.simpleName} for a non-top-level declaration signature $this" }
-            return this
-        }
-
-        private fun IdSignature.CommonSignature.toCallableId(): CallableId =
-            CallableId(packageFqName(), Name.identifier(declarationFqName))
     }
 }
 
@@ -660,3 +617,41 @@ private object IrLinkerModuleVisibilityProvider : ModuleVisibilityProvider {
         return fromModuleKlib == toModuleKlib || thisModule.friendLibraries?.contains(toModuleKlib) == true
     }
 }
+
+/**
+ * Tracks which phase of IR linkage the [KotlinIrLinker] is in.
+ */
+private class IrLinkerState(private var currentState: State) {
+    enum class State {
+        /** Module deserializers are being registered; symbols can't be requested yet. */
+        INITIALIZING,
+
+        /** [KotlinIrLinker.finalizeInitialization] has been called: Requested declarations are queued and deserialized in batches. */
+        LINKING,
+
+        /** [KotlinIrLinker.finalizeIrLinkage] has been called: Declarations requested from now on are deserialized immediately. */
+        FINALIZED;
+    }
+
+    val isFinalized: Boolean get() = currentState == State.FINALIZED
+
+    fun checkInitializationInProgress() {
+        check(currentState == State.INITIALIZING) {
+            "Expected IR linker state ${State.INITIALIZING}, but was $currentState"
+        }
+    }
+
+    fun checkInitializationCompleted() {
+        check(currentState > State.INITIALIZING) {
+            "IR linker is not initialized yet"
+        }
+    }
+
+    fun switchTo(newState: State) {
+        check(newState == currentState || newState.ordinal == currentState.ordinal + 1) {
+            "Unsupported transition between IR linker states: $currentState -> $newState"
+        }
+        currentState = newState
+    }
+}
+

@@ -318,6 +318,11 @@ tasks {
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpJsBrowserTestsGroupedByGradleVersion")
     }
 
+    // Temp. Should be moved to gradlePluginIntegrationNightlyTest later
+    testLifecycleTask("kgpAndroidTestsGroupedByGradleVersionNightlyTemp", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpAndroidTestsGroupedByGradleVersionNightly")
+    }
+
     // Nightly Gradle Plugin Integration Tests
     //   grouped by Gradle Version
     //   experimental: Tested against 'gradlePluginIntegrationNightlyTest' for simplicity latency and resource usage
@@ -602,6 +607,7 @@ tasks {
         dependsOn(":compiler:util:test")
         dependsOn(":core:error.handling:check")
         dependsOn(":core:names:check")
+        dependsOn(":core:names.jvm:check")
         dependsOn(":core:language.model:check")
         // Not `check`: it also runs Wasm tests, whose npm install task is incompatible with the configuration cache
         dependsOn(":core:language.syntax:jvmTest")
@@ -609,6 +615,10 @@ tasks {
         dependsOn(":core:language.syntax:checkForeignClassUsage")
         dependsOn(":core:language.targets:check")
         dependsOn(":core:language.targets.jvm:check")
+        dependsOn(":core:language.targets.js:check")
+        dependsOn(":core:language.targets.wasm:check")
+        dependsOn(":core:language.targets.native:check")
+        dependsOn(":core:language.targets.common:check")
         dependsOn(":core:language.version-settings:check")
         dependsOn(":core:language.version-settings:test")
     }
@@ -755,7 +765,7 @@ tasks {
     fun registerSpecialPublishingTasks(
         nameSuffix: String,
         artifactProjectList: List<String>,
-        latch: Project.(() -> Unit) -> Unit = { block -> block() }
+        latch: Project.(() -> Unit) -> Unit = { block -> block() },
     ) {
         register("publish$nameSuffix") {
             latch {

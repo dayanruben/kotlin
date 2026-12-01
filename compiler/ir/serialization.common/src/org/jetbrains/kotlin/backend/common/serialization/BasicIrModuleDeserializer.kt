@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.backend.common.serialization
 
 import org.jetbrains.kotlin.backend.common.serialization.IrDeserializationSettings.DeserializeFunctionBodies
-import org.jetbrains.kotlin.backend.common.serialization.encodings.BinarySymbolData
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
@@ -99,22 +98,25 @@ abstract class BasicIrModuleDeserializer(
         }
     }
 
-    // TODO: fix to topLevel checker
-    override fun contains(idSig: IdSignature): Boolean = idSig.topLevelSignature() in moduleReversedFileIndex
+    override fun finalizeInitialization() {
+        for (fileState in fileDeserializationStates) {
+            fileState.enqueueDeclarationsToFinalizeInitialization(moduleDeserializationState::enqueueFile)
+        }
+    }
 
-    override fun tryDeserializeIrSymbol(idSig: IdSignature, symbolKind: BinarySymbolData.SymbolKind): IrSymbol? {
-        val topLevelSignature = idSig.topLevelSignature()
-        val fileLocalDeserializationState = moduleReversedFileIndex[topLevelSignature] ?: return null
+    override fun findAndEnqueueSymbolOrNull(signatureAndKind: SignatureAndKind): IrSymbol? {
+        val topLevel = signatureAndKind.topLevelOrNull() ?: return null
 
-        fileLocalDeserializationState.addIdSignature(topLevelSignature)
+        val fileLocalDeserializationState = moduleReversedFileIndex[topLevel.signature] ?: return null
+
+        fileLocalDeserializationState.addIdSignature(topLevel.signature)
         moduleDeserializationState.enqueueFile(fileLocalDeserializationState)
 
-        return fileLocalDeserializationState.fileDeserializer.symbolDeserializer.deserializeSymbolWithOwnerInCurrentFile(idSig, symbolKind)
+        return fileLocalDeserializationState.fileDeserializer.symbolDeserializer.deserializeSymbolWithOwnerInCurrentFile(signatureAndKind.signature, signatureAndKind.kind)
     }
 
-    override fun deserializedSymbolNotFound(idSig: IdSignature): Nothing {
-        error("No file for ${idSig.topLevelSignature()} (@ $idSig) in module ${moduleFragment.name}")
-    }
+    // TODO: fix to topLevel checker
+    override fun contains(idSig: IdSignature): Boolean = idSig.topLevelSignature() in moduleReversedFileIndex
 
     private fun deserializeIrFile(
         fileProto: ProtoFile, file: IrFile, fileReader: IrLibraryFileFromBytes,
@@ -137,6 +139,8 @@ abstract class BasicIrModuleDeserializer(
                 },
                 fixSwappedKProperty2TypeParameterOrder = moduleDeserializer.compatibilityMode.swappedKProperty2TypeParameterOrder,
                 deserializeTypeAliases = deserializeTypeAliases,
+                eagerlyDeserializeExplicitlyExportedDeclarations = fileStrategy.explicitlyExported,
+                deserializeAllTopLevelDeclarations = fileStrategy.theWholeWorld,
             ),
             moduleDeserializer,
         )
@@ -146,13 +150,6 @@ abstract class BasicIrModuleDeserializer(
 
         for ([signature, _] in fileDeserializationState.fileDeserializer.topLevelDeclarationIndex.keys) {
             moduleReversedFileIndex[signature] = fileDeserializationState
-        }
-
-        if (fileStrategy.theWholeWorld) {
-            fileDeserializationState.enqueueAllDeclarations()
-        }
-        if (fileStrategy.theWholeWorld || fileStrategy.explicitlyExported) {
-            moduleDeserializationState.enqueueFile(fileDeserializationState)
         }
 
         return fileDeserializationState
