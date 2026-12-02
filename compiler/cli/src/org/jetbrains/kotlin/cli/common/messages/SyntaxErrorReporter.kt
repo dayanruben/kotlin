@@ -5,7 +5,6 @@
 
 package org.jetbrains.kotlin.cli.common.messages
 
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiErrorElement
@@ -67,7 +66,7 @@ object SyntaxErrorReporter {
                 hasErrors = true
                 createAndReportSyntaxError(
                     element,
-                    if (StringUtil.isEmpty(description)) "Syntax error" else description
+                    if (description.isEmpty()) "Syntax error" else description
                 )
             }
         }

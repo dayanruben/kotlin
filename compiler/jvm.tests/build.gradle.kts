@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.testFederation.testFederation
+
 plugins {
     id("common-configuration")
     id("com.autonomousapps.dependency-analysis")
@@ -68,13 +70,16 @@ projectTests {
     testData(project(":compiler").isolated, "testData/writeFlags")
     testData(project(":compiler").isolated, "testData/loadJava")
     testData(project(":compiler").isolated, "testData/compileJavaAgainstKotlin")
-    testData(project(":compiler").isolated, "tests-spec/testData")
 
     val environment = listOf(JdkMajorVersion.JDK_1_8, JdkMajorVersion.JDK_11_0, JdkMajorVersion.JDK_17_0, JdkMajorVersion.JDK_21_0, JdkMajorVersion.JDK_25_0)
     testTask(
         defineJDKEnvVariables = environment,
         maxHeapSize = testMaxHeapSizeLarge,
-    )
+    ) {
+        testFederation {
+            smokeTests()
+        }
+    }
 
     testTask(
         "aggregateTests",
@@ -84,6 +89,10 @@ projectTests {
     ) {
         useJUnitPlatform {
             excludeTags("FirPsiCodegenTest")
+        }
+
+        testFederation {
+            smokeTests()
         }
     }
 

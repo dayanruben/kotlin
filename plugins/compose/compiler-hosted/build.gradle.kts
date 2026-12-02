@@ -1,6 +1,12 @@
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinUsages
 import org.jetbrains.kotlin.gradle.targets.js.KotlinJsCompilerAttribute
+import org.jetbrains.kotlin.testFederation.Domain.AnalysisApi
+import org.jetbrains.kotlin.testFederation.Domain.CommonBackend
+import org.jetbrains.kotlin.testFederation.Domain.Js
+import org.jetbrains.kotlin.testFederation.Domain.Jvm
+import org.jetbrains.kotlin.testFederation.Domain.Native
+import org.jetbrains.kotlin.testFederation.testFederation
 
 plugins {
     id("common-configuration")
@@ -8,6 +14,7 @@ plugins {
     kotlin("jvm")
     id("d8-configuration")
     id("test-inputs-check")
+    id("test-data-manager")
 }
 
 repositories {
@@ -172,6 +179,10 @@ val runtimeJar = runtimeJar()
 sourcesJar()
 javadocJar()
 
+testDataManager {
+    testPackages.add("androidx.compose.compiler.plugins.kotlin")
+}
+
 projectTests {
     testTask(
         defineJDKEnvVariables = listOf(JdkMajorVersion.JDK_11_0),
@@ -185,6 +196,10 @@ projectTests {
             // Kotlin/Native tests are launched by the `nativeTest` task.
             excludeTags("compose-native")
         }
+
+        testFederation {
+            contractTestsFor(CommonBackend, Jvm, Js, AnalysisApi)
+        }
     }
 
     nativeTestTask(
@@ -194,7 +209,11 @@ projectTests {
         requirePlatformLibs = true,
         customTestDependencies = listOf(testNativeRuntime),
         compilerPluginDependencies = listOf(composePluginForNativeTests),
-    )
+    ) {
+        testFederation {
+            contractTestsFor(Native)
+        }
+    }
 
     testGenerator("androidx.compose.compiler.plugins.kotlin.TestGeneratorKt", doNotSetFixturesSourceSetDependency = true)
 
@@ -210,4 +229,3 @@ projectTests {
     @OptIn(KotlinCompilerDistUsage::class)
     withDist()
 }
-

@@ -29,6 +29,17 @@ Both accept their options only via `-P` Gradle properties (not `--option` CLI fl
 [Configuration Cache](#configuration-cache) for why. There is no global orchestrator task — Gradle's task-name matching runs the task in every
 applicable module.
 
+### Test packages
+
+The tasks discover the managed tests in the packages the module declares and their subpackages, `org.jetbrains.kotlin` if it declares
+none. A module declares them only for managed tests outside `org.jetbrains.kotlin`, for example:
+
+```kotlin
+testDataManager {
+    testPackages.add("org.jetbrains.kotlinx.serialization")
+}
+```
+
 ## Usage
 
 ### Per-Module Execution
@@ -149,19 +160,18 @@ as task outputs, which is out of scope here.
 
 ## Execution Order
 
-Module ordering is determined by `mustRunAfter` dependencies inherited from each module's
-`test` task. This ensures that golden modules (which establish baseline `.txt` files) run before dependent modules (which may create
-prefixed variants like `.descriptors.txt`).
+Module ordering is declared in `testDataManager { mustRunAfterProjects }`. This ensures that golden modules (which establish baseline `.txt`
+files) run before dependent modules (which may create variants like `.descriptors.txt`).
 
-To configure ordering, set up `mustRunAfter` on your module's test task in `build.gradle.kts`:
+To configure ordering, list the projects whose tasks must run first in `build.gradle.kts`:
 
 ```kotlin
-tasks.named<Test>("test") {
-    mustRunAfter(":analysis:analysis-api-fir:test")
+testDataManager {
+    mustRunAfterProjects.add(":analysis:analysis-api-fir")
 }
 ```
 
-Both tasks automatically inherit this ordering (with `:test` references rewritten to the corresponding manager task).
+`test`, `checkTestData` and `updateTestData` each run after the same task of these projects.
 
 ## See Also
 

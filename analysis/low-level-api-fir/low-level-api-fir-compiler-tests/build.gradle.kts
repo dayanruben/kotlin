@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.testFederation.Domain.CompilerPlugins
 import org.jetbrains.kotlin.testFederation.testFederation
 
 plugins {
@@ -57,6 +58,7 @@ projectTests {
             smokeTests {
                 includeAutoSamples(percentage = 1)
             }
+            contractTestsFor(CompilerPlugins)
         }
     }
 
@@ -64,7 +66,6 @@ projectTests {
 
     testData(project(":compiler").isolated, "testData/diagnostics")
     testData(project(":compiler").isolated, "testData/codegen")
-    testData(project(":compiler").isolated, "tests-spec/testData/diagnostics")
     testData(project(":compiler:fir:raw-fir").isolated, "testData")
     testData(project(":js:js.translator").isolated, "testData/_commonFiles")
     testData(project(":plugins:scripting:scripting-tests").isolated, "testData/diagnostics")

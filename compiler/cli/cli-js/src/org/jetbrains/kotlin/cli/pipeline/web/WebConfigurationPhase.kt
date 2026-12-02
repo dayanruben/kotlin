@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.cli.pipeline.web
 
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.util.text.StringUtil
 import org.jetbrains.kotlin.backend.common.linkage.partial.setupPartialLinkageConfig
 import org.jetbrains.kotlin.cli.CliDiagnostics.WEB_ARGUMENT_ERROR
 import org.jetbrains.kotlin.cli.CliDiagnostics.WEB_ARGUMENT_WARNING
@@ -173,12 +172,12 @@ abstract class CommonWebConfigurationUpdater<T : CommonJsAndWasmCompilerArgument
             }
 
             var sourceMapSourceRoots = arguments.sourceMapBaseDirs
-            if (sourceMapSourceRoots == null && StringUtil.isNotEmpty(arguments.sourceMapPrefix)) {
+            if (sourceMapSourceRoots == null && !arguments.sourceMapPrefix.isNullOrEmpty()) {
                 sourceMapSourceRoots = calculateSourceMapSourceRoot(configuration, arguments)
             }
 
             if (sourceMapSourceRoots != null) {
-                val sourceMapSourceRootList = StringUtil.split(sourceMapSourceRoots, File.pathSeparator)
+                val sourceMapSourceRootList = sourceMapSourceRoots.split(File.pathSeparator)
                 configuration.put(JSConfigurationKeys.SOURCE_MAP_SOURCE_ROOTS, sourceMapSourceRootList)
             }
 
