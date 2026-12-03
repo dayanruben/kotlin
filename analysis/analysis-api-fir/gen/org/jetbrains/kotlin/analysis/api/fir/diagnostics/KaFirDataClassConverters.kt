@@ -9,13 +9,13 @@ package org.jetbrains.kotlin.analysis.api.fir.diagnostics
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.impl.source.tree.LeafPsiElement
-import org.jetbrains.kotlin.KtPsiSourceElement
 import org.jetbrains.kotlin.analysis.api.fir.components.toKaDeprecation
 import org.jetbrains.kotlin.analysis.api.fir.components.toKaReturnValueStatus
 import org.jetbrains.kotlin.analysis.api.fir.components.toKaWhenMissingCase
 import org.jetbrains.kotlin.analysis.api.fir.contracts.description.toKaContractInvocationKind
 import org.jetbrains.kotlin.analysis.api.fir.symbols.asKaSymbolVisibility
 import org.jetbrains.kotlin.analysis.api.fir.types.KaFirFunctionTypeFamily
+import org.jetbrains.kotlin.analysis.low.level.api.fir.util.psi
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithSource
 import org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors
 import org.jetbrains.kotlin.fir.analysis.diagnostics.js.FirJsErrors
@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.fir.analysis.diagnostics.web.common.FirWebCommonErro
 import org.jetbrains.kotlin.fir.builder.FirSyntaxErrors
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirFunction
-import org.jetbrains.kotlin.psi
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtAnonymousInitializer
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
@@ -2940,7 +2939,7 @@ private fun KaDiagnosticConverterBuilder.addConversions59() {
             token,
         )
     }
-    add(FirJsErrors.JS_NAME_PROHIBITED_FOR_OVERRIDE) { firDiagnostic ->
+    add(FirWebCommonErrors.JS_NAME_PROHIBITED_FOR_OVERRIDE) { firDiagnostic ->
         JsNameProhibitedForOverrideImpl(
             firDiagnostic as KtDiagnosticWithSource,
             token,
@@ -3175,6 +3174,12 @@ private fun KaDiagnosticConverterBuilder.addConversions63() {
             token,
         )
     }
+    add(FirWasmErrors.JS_NAME_ON_PROPERTY_ACCESSOR) { firDiagnostic ->
+        JsNameOnPropertyAccessorImpl(
+            firDiagnostic as KtDiagnosticWithSource,
+            token,
+        )
+    }
 }
 
 private fun KaDiagnosticConverterBuilder.addConversions64() {
@@ -3272,6 +3277,7 @@ private fun KaDiagnosticConverterBuilder.addConversions66() {
     add(FirErrors.IDENTITY_SENSITIVE_OPERATION_ON_WILL_BECOME_VALUE_CLASS) { firDiagnostic ->
         IdentitySensitiveOperationOnWillBecomeValueClassImpl(
             firSymbolBuilder.typeBuilder.buildKtType(firDiagnostic.a),
+            firDiagnostic.b,
             firDiagnostic as KtDiagnosticWithSource,
             token,
         )
@@ -4320,6 +4326,12 @@ private fun KaDiagnosticConverterBuilder.addConversions87() {
     }
     add(FirNativeErrors.REDUNDANT_SWIFT_REFINEMENT) { firDiagnostic ->
         RedundantSwiftRefinementImpl(
+            firDiagnostic as KtDiagnosticWithSource,
+            token,
+        )
+    }
+    add(FirWasmErrors.JS_NAME_ON_CONSTRUCTOR) { firDiagnostic ->
+        JsNameOnConstructorImpl(
             firDiagnostic as KtDiagnosticWithSource,
             token,
         )
@@ -6768,13 +6780,6 @@ private fun KaDiagnosticConverterBuilder.addConversions132() {
             token,
         )
     }
-    add(FirJvmErrors.SYNCHRONIZED_BLOCK_ON_JAVA_VALUE_BASED_CLASS) { firDiagnostic ->
-        SynchronizedBlockOnJavaValueBasedClassImpl(
-            firSymbolBuilder.typeBuilder.buildKtType(firDiagnostic.a),
-            firDiagnostic as KtDiagnosticWithSource,
-            token,
-        )
-    }
 }
 
 private fun KaDiagnosticConverterBuilder.addConversions133() {
@@ -7566,13 +7571,6 @@ private fun KaDiagnosticConverterBuilder.addConversions149() {
             token,
         )
     }
-    add(FirNativeErrors.IDENTITY_HASH_CODE_ON_VALUE_TYPE) { firDiagnostic ->
-        IdentityHashCodeOnValueTypeImpl(
-            firSymbolBuilder.typeBuilder.buildKtType(firDiagnostic.a),
-            firDiagnostic as KtDiagnosticWithSource,
-            token,
-        )
-    }
 }
 
 private fun KaDiagnosticConverterBuilder.addConversions150() {
@@ -7923,7 +7921,7 @@ private fun KaDiagnosticConverterBuilder.addConversions159() {
         ActualAnnotationsNotMatchExpectImpl(
             firSymbolBuilder.buildSymbol(firDiagnostic.a),
             firSymbolBuilder.buildSymbol(firDiagnostic.b),
-            (firDiagnostic.c as? KtPsiSourceElement)?.psi,
+            firDiagnostic.c?.psi,
             firDiagnostic.d.toKaExpectActualAnnotationsIncompatibilityType(firSymbolBuilder),
             firDiagnostic as KtDiagnosticWithSource,
             token,
@@ -8305,10 +8303,10 @@ private fun KaDiagnosticConverterBuilder.addConversions167() {
     add(FirErrors.UNREACHABLE_CODE) { firDiagnostic ->
         UnreachableCodeImpl(
             firDiagnostic.a.map { ktSourceElement ->
-                (ktSourceElement as KtPsiSourceElement).psi
+                ktSourceElement.psi
             },
             firDiagnostic.b.map { ktSourceElement ->
-                (ktSourceElement as KtPsiSourceElement).psi
+                ktSourceElement.psi
             },
             firDiagnostic as KtDiagnosticWithSource,
             token,
@@ -8420,7 +8418,7 @@ private fun KaDiagnosticConverterBuilder.addConversions169() {
                                     string
                                 }
             },
-            (firDiagnostic.b as? KtPsiSourceElement)?.psi,
+            firDiagnostic.b?.psi,
             firDiagnostic as KtDiagnosticWithSource,
             token,
         )
@@ -9357,6 +9355,12 @@ private fun KaDiagnosticConverterBuilder.addConversions189() {
             token,
         )
     }
+    add(FirWasmErrors.JS_NAME_ON_NON_EXTERNAL_DECLARATION) { firDiagnostic ->
+        JsNameOnNonExternalDeclarationImpl(
+            firDiagnostic as KtDiagnosticWithSource,
+            token,
+        )
+    }
 }
 
 private fun KaDiagnosticConverterBuilder.addConversions190() {
@@ -9808,13 +9812,6 @@ private fun KaDiagnosticConverterBuilder.addConversions197() {
     }
     add(FirErrors.ABSENCE_OF_PRIMARY_CONSTRUCTOR_FOR_WILL_BECOME_VALUE_CLASS) { firDiagnostic ->
         AbsenceOfPrimaryConstructorForWillBecomeValueClassImpl(
-            firDiagnostic as KtDiagnosticWithSource,
-            token,
-        )
-    }
-    add(FirErrors.ATOMIC_REF_CALL_ARGUMENT_WITHOUT_CONSISTENT_IDENTITY) { firDiagnostic ->
-        AtomicRefCallArgumentWithoutConsistentIdentityImpl(
-            firSymbolBuilder.typeBuilder.buildKtType(firDiagnostic.a),
             firDiagnostic as KtDiagnosticWithSource,
             token,
         )

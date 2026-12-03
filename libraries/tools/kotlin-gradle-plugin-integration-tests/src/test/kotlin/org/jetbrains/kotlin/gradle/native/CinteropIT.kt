@@ -5,12 +5,13 @@
 
 package org.jetbrains.kotlin.gradle.native
 
+import org.gradle.kotlin.dsl.kotlin
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.testbase.*
+import org.jetbrains.kotlin.gradle.uklibs.applyMultiplatform
 import org.jetbrains.kotlin.gradle.util.replaceText
 import org.jetbrains.kotlin.gradle.util.runProcess
-import org.jetbrains.kotlin.gradle.utils.normalizedAbsolutePath
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import org.jetbrains.kotlin.testFederation.MustRunOnChangesInNative
@@ -21,6 +22,7 @@ import kotlin.io.path.appendText
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteIfExists
+import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 
 @NativeGradlePluginTests
@@ -79,7 +81,7 @@ class CinteropIT : KGPBaseTest() {
     fun cinteropWithDefFileFromTaskOutput(gradleVersion: GradleVersion) {
         nativeProject("cinterop-with-def-creation-task", gradleVersion = gradleVersion) {
 
-            val defFilePath = projectPath.resolve("def/cinterop.def").toFile().normalizedAbsolutePath().toString()
+            val defFilePath = projectPath.toRealPath().resolve("def/cinterop.def").toString()
 
             build(":assemble") {
                 assertTasksExecuted(":createDefFileTask")
@@ -101,7 +103,7 @@ class CinteropIT : KGPBaseTest() {
     @MustRunOnChangesInNative
     fun cinteropWithExplicitPassingHeader(gradleVersion: GradleVersion) {
         nativeProject("cinterop-with-header", gradleVersion = gradleVersion) {
-            val dummyHeaderPath = projectPath.resolve("libs").resolve("include").resolve("dummy.h").toFile().normalizedAbsolutePath().toString()
+            val dummyHeaderPath = projectPath.toRealPath().resolve("libs/include/dummy.h").toString()
             build(":assemble") {
                 assertTasksExecuted(":cinteropCinteropNative")
                 extractNativeTasksCommandLineArgumentsFromOutput(":cinteropCinteropNative", toolName = NativeToolKind.C_INTEROP) {
@@ -139,6 +141,76 @@ class CinteropIT : KGPBaseTest() {
 
             build(":cinteropCinteropNative") {
                 assertTasksUpToDate(":cinteropCinteropNative")
+            }
+        }
+    }
+
+    @DisplayName("KT-92210: cinterop reruns when the .apinotes file of an imported module changes")
+    @GradleTest
+    @OsCondition(supportedOn = [OS.MAC], enabledOnCI = [OS.MAC])
+    @MustRunOnChangesInNative
+    fun cinteropApiNotesUTDChecks(gradleVersion: GradleVersion) {
+        project("empty", gradleVersion) {
+            plugins {
+                kotlin("multiplatform")
+            }
+            buildScriptInjection {
+                val projectDir = project.layout.projectDirectory
+                val defFile = projectDir.file("SwiftNameLib.def")
+                // cinterop doesn't find module headers through a relative -I
+                defFile.asFile.writeText(
+                    """
+                    language = Objective-C
+                    modules = SwiftNameLib
+                    apiNotesSwiftName = true
+                    compilerOpts = -I${projectDir.dir("include").asFile.path}
+                    """.trimIndent()
+                )
+                project.applyMultiplatform {
+                    macosArm64().compilations.getByName("main").cinterops.create("SwiftNameLib") {
+                        it.definitionFile.set(defFile)
+                    }
+                }
+            }
+
+            val includeDir = projectPath.resolve("include").createDirectories()
+            includeDir.resolve("module.modulemap").writeText(
+                """
+                module SwiftNameLib {
+                    header "SwiftNameLib.h"
+                }
+                """.trimIndent()
+            )
+            includeDir.resolve("SwiftNameLib.h").writeText(
+                """
+                #import <Foundation/Foundation.h>
+
+                @interface NotesOnly : NSObject
+                @end
+                """.trimIndent()
+            )
+            val apiNotes = includeDir.resolve("SwiftNameLib.apinotes")
+            apiNotes.writeText(
+                """
+                Name: SwiftNameLib
+                Classes:
+                - Name: NotesOnly
+                  SwiftName: OldSwiftName
+                """.trimIndent()
+            )
+
+            val cinteropTask = ":cinteropSwiftNameLibMacosArm64"
+            build(cinteropTask) {
+                assertTasksExecuted(cinteropTask)
+            }
+
+            apiNotes.replaceText("OldSwiftName", "NewSwiftName")
+            build(cinteropTask) {
+                assertTasksExecuted(cinteropTask)
+            }
+
+            build(cinteropTask) {
+                assertTasksUpToDate(cinteropTask)
             }
         }
     }
@@ -302,7 +374,7 @@ class CinteropIT : KGPBaseTest() {
     @GradleTest
     fun cinteropWithOptionalDefFileAndConfigurationCache(gradleVersion: GradleVersion) {
         nativeProject("cinterop-with-header", gradleVersion = gradleVersion) {
-            val dummyHeaderPath = projectPath.resolve("libs").resolve("include").resolve("dummy.h").toFile().normalizedAbsolutePath().toString()
+            val dummyHeaderPath = projectPath.toRealPath().resolve("libs/include/dummy.h").toString()
             // first build with non-existing .def file and configuration cache enabled
             build(":assemble") {
                 assertTasksExecuted(":cinteropCinteropNative")
@@ -329,7 +401,7 @@ class CinteropIT : KGPBaseTest() {
                     assertCommandLineArgumentsContainSequentially("-header", dummyHeaderPath)
                     assertCommandLineArgumentsContainSequentially("-Ilibs/include")
                     assertCommandLineArgumentsContainSequentially("-pkg", "cinterop")
-                    assertCommandLineArgumentsContainSequentially("-def", cinteropDefFile.toFile().normalizedAbsolutePath().toString())
+                    assertCommandLineArgumentsContainSequentially("-def", cinteropDefFile.toRealPath().toString())
                 }
             }
         }

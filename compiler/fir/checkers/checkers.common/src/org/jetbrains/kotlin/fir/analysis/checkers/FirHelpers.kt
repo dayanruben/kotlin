@@ -22,7 +22,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.RecursionType.ViaTypeParameter
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.context.findClosest
 import org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors
-import org.jetbrains.kotlin.fir.analysis.getChild
+import org.jetbrains.kotlin.fir.syntax.getChild
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.utils.*
 import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
@@ -54,9 +54,8 @@ import org.jetbrains.kotlin.name.*
 import org.jetbrains.kotlin.resolve.AnnotationTargetList
 import org.jetbrains.kotlin.resolve.AnnotationTargetListForDeprecation
 import org.jetbrains.kotlin.resolve.AnnotationTargetLists
+import org.jetbrains.kotlin.syntax.KotlinSyntaxIdSets
 import org.jetbrains.kotlin.syntax.KotlinSyntaxNodeTypeIds
-import org.jetbrains.kotlin.syntax.KotlinSyntaxTokenIds
-import org.jetbrains.kotlin.syntax.SyntaxIdSet
 import org.jetbrains.kotlin.types.AbstractTypeChecker
 import org.jetbrains.kotlin.types.ConstantValueKind
 import org.jetbrains.kotlin.types.TypeApproximatorConfiguration
@@ -69,12 +68,6 @@ import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 
 private val INLINE_ONLY_ANNOTATION_CLASS_ID: ClassId = ClassId.topLevel(FqName("kotlin.internal.InlineOnly"))
-
-/**
- * JEP 390 marks JDK classes whose identity must not be relied upon, and JEP 401 migrates all of them to value classes.
- * It is the JVM counterpart of [StandardClassIds.Annotations.WillBecomeValue].
- */
-val JDK_INTERNAL_VALUE_BASED_ANNOTATION_CLASS_ID: ClassId = ClassId.fromString("jdk/internal/ValueBased")
 
 context(context: CheckerContext)
 fun FirClass.unsubstitutedScope(): FirTypeScope =
@@ -187,21 +180,23 @@ fun FirRegularClassSymbol.isMappedToPlatformValueClass(session: FirSession): Boo
 fun ConeKotlinType.isInlineClass(session: FirSession): Boolean =
     with(session.typeContext) { typeConstructor().isInlineClass() }
 
-fun ConeKotlinType.getValueClassTypeRecursionType(session: FirSession): RecursionType? =
-    getValueClassTypeRecursionType(hashSetOf(), session)
+context(_: CheckerContext)
+fun ConeKotlinType.getValueClassTypeRecursionType(): RecursionType? =
+    getValueClassTypeRecursionType(hashSetOf())
 
 enum class RecursionType { Plain, ViaTypeParameters }
 
+context(c: CheckerContext)
 private fun ConeKotlinType.getValueClassTypeRecursionType(
-    visited: HashSet<ConeKotlinType>, session: FirSession
-): RecursionType? = context(session.typeContext) {
-    val plainRegularClass = toRegularClassSymbol(session)
+    visited: HashSet<ConeKotlinType>,
+): RecursionType? = context(c.session.typeContext) {
+    val plainRegularClass = toRegularClassSymbol()
     val expectedRecursionType = if (plainRegularClass != null) Plain else ViaTypeParameters
 
-    val asRegularClass = plainRegularClass ?: leastUpperBound(session).toRegularClassSymbol(session) ?: return null
-    val primaryConstructor = asRegularClass.primaryConstructorIfAny(session) ?: return null
+    val asRegularClass = plainRegularClass ?: leastUpperBound(c.session).toRegularClassSymbol(c.session) ?: return null
+    val primaryConstructor = asRegularClass.primaryConstructorIfAny(c.session) ?: return null
     val isOrWillBeFullValueClass = asRegularClass.isFullValueClass ||
-            !asRegularClass.isValue && asRegularClass.willBecomeKotlinValueClass(session)
+            !asRegularClass.isValue && asRegularClass.hasWillBecomeValueAnnotation()
     // A nullable full value class is a reference, so recursion through it is allowed (e.g. `value class Nat(val previous: Nat?)`).
     // An inline class is represented by its underlying type, so recursion through it is forbidden even if it is nullable,
     // though there is no need to forbid it for a nullable one either (e.g. `inline value class Nat(val previous: Nat?)`), see KT-86498.
@@ -218,8 +213,8 @@ private fun ConeKotlinType.getValueClassTypeRecursionType(
     val isNullableInlineClass = asRegularClass.isInlineClass && isNullableType()
     val hasRecursionInParameters = primaryConstructor.valueParameterSymbols.any {
         val type = it.resolvedReturnType
-        val representedType = if (isNullableInlineClass) type.withNullability(nullable = true, session.typeContext) else type
-        representedType.getValueClassTypeRecursionType(visited, session) != null
+        val representedType = if (isNullableInlineClass) type.withNullability(nullable = true, c.session.typeContext) else type
+        representedType.getValueClassTypeRecursionType(visited) != null
     }
     return (if (hasRecursionInParameters) expectedRecursionType else null).also { visited.remove(this) }
 }
@@ -332,15 +327,12 @@ val FirFunctionCall.isIterator: Boolean
 fun ConeKotlinType.isSubtypeOfThrowable(session: FirSession): Boolean =
     session.builtinTypes.throwableType.coneType.isSupertypeOf(session.typeContext, this.fullyExpandedType(session))
 
-private val VAL_VAR = SyntaxIdSet.of(KotlinSyntaxTokenIds.VAL_KEYWORD, KotlinSyntaxTokenIds.VAR_KEYWORD)
-
 context(syntax: FirSyntaxComponent<*>)
 val FirValueParameter.hasValOrVar: Boolean
     get() {
         val source = this.source ?: return false
         // TODO: use `with(syntax) { source.findValOrVarKeywordSource() }` that traverses only direct children (depth = 1), KT-91790
-        // And remove `VAL_VAR` set above.
-        return source.getChild(VAL_VAR) != null
+        return source.getChild(KotlinSyntaxIdSets.VAL_VAR) != null
     }
 
 fun KotlinTypeMarker.isSupertypeOf(context: TypeCheckerProviderContext, type: KotlinTypeMarker?): Boolean =

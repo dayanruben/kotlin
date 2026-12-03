@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
 import org.jetbrains.kotlin.fir.declarations.utils.isInner
 import org.jetbrains.kotlin.fir.declarations.utils.isLocal
-import org.jetbrains.kotlin.fir.declarations.utils.isRichError
 import org.jetbrains.kotlin.fir.diagnostics.*
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
@@ -35,7 +34,6 @@ import org.jetbrains.kotlin.fir.types.impl.FirQualifierPartImpl
 import org.jetbrains.kotlin.fir.types.impl.FirTypeArgumentListImpl
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.resolve.calls.tower.CandidateApplicability
 import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.kotlin.utils.addToStdlib.applyIf
@@ -604,6 +602,7 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
         resolveDeprecations: Boolean,
         supertypeSupplier: SupertypeSupplier,
         expandTypeAliases: Boolean,
+        expandUnionComponents: Boolean,
     ): FirTypeResolutionResult {
         return when (typeRef) {
             is FirResolvedTypeRef -> error("Do not resolve, resolved type-refs")
@@ -651,11 +650,12 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
                 }
             }
             is FirUnionTypeRef -> {
+                val areComponentsExpanded = expandTypeAliases && !aliasedTypeExpansionGloballyDisabled
                 val coneTypes = typeRef.types.mapTo(mutableListOf()) { component ->
-                    // Unless aliasedTypeExpansionGloballyDisabled, components were already expanded in the `is FirUserTypeRef` branch.
-                    // Here, we need to expand the components even if aliasedTypeExpansionGloballyDisabled, so that we correctly
-                    // report diagnostics like NULLABLE_ERROR_COMPONENT_IN_UNION_TYPE.
-                    if (expandTypeAliases && aliasedTypeExpansionGloballyDisabled) {
+                    // Components are expanded in the `is FirUserTypeRef` branch if both `expandTypeAliases` is set and the expansion is not
+                    // globally disabled. Otherwise, we may need to expand them here, so that we correctly report diagnostics like
+                    // NULLABLE_ERROR_COMPONENT_IN_UNION_TYPE.
+                    if (expandUnionComponents && !areComponentsExpanded) {
                         component.coneType.fullyExpandedType(session) {
                             supertypeSupplier.expansionForTypeAlias(it, it.symbol.sessionForExpansionOrNull(true)!!)
                         }
@@ -680,7 +680,7 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
                     shouldExpandTypeAliases = true,
                     allowExtensionFunctionType = false,
                 )
-                val unionType = ConeTypeUnifier.unify(primaryType, coneTypes, attributes, session.typeContext)
+                val unionType = ConeTypeUnionizer.unionize(primaryType, coneTypes, attributes, session.typeContext)
                 val diagnostic = (unionType as? ConeErrorType)?.diagnostic
                     ?: coneTypes.firstNotNullOfOrNull { it.errorComponentDiagnosticOrNull() }
                 FirTypeResolutionResult(
@@ -724,10 +724,10 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
     private fun ConeKotlinType.errorComponentDiagnosticOrNull(): ConeSimpleDiagnostic? {
         return when {
             this is ConeUnionType -> when {
-                !primaryType.isNothing -> ConeTypeUnifier.NonErrorComponentInNestedUnionTypeDiagnostic
+                !primaryType.isNothing -> ConeTypeUnionizer.NonErrorComponentInNestedUnionTypeDiagnostic
                 else -> null
             }
-            !isBoundedByRichError(session) -> ConeTypeUnifier.NonErrorComponentWrongPositionInUnionTypeDiagnostic
+            !isBoundedByRichError(session) -> ConeTypeUnionizer.NonErrorComponentWrongPositionInUnionTypeDiagnostic
             else -> null
         }
     }

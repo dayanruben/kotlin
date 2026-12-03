@@ -433,6 +433,20 @@ internal object KotlinToolingDiagnostics {
         }
     }
 
+    object InvalidKotlinNativeMaxWorkers : ToolingDiagnosticFactory(ERROR, DiagnosticGroup.Kgp.Misconfiguration) {
+        fun gradleProperty(propertyName: String, value: String) = buildDiagnostic(
+            title = "Invalid Kotlin/Native Max Workers Value",
+            description = "Gradle property '$propertyName' has the invalid value '$value'.",
+            solution = "Set '$propertyName' to a positive integer in gradle.properties or with the -P command-line option."
+        )
+
+        fun settingsDsl(dslName: String, value: Int) = buildDiagnostic(
+            title = "Invalid Kotlin/Native Max Workers Value",
+            description = "Settings DSL value 'kotlin { native { $dslName } }' is invalid: $value.",
+            solution = "Set '$dslName' to a positive integer in settings.gradle(.kts)."
+        )
+    }
+
     object CommonMainOrTestWithDependsOnDiagnostic : ToolingDiagnosticFactory(ERROR, DiagnosticGroup.Kgp.Misconfiguration) {
         operator fun invoke(suffix: String) = buildDiagnostic(
             title = "Invalid `dependsOn` Configuration in Common Source Set",
@@ -2929,6 +2943,18 @@ internal object KotlinToolingDiagnostics {
                 }
                 .solution {
                     "Please use Node.js $minimalSupportedMajorVersion or a newer version."
+                }
+        }
+    }
+
+    internal object NodeJsExecutableNotProvisioned : ToolingDiagnosticFactory(FATAL, DiagnosticGroup.Kgp.Misconfiguration) {
+        operator fun invoke() = build {
+            title("Node.js executable is not provisioned")
+                .description {
+                    "The Node.js toolchain service did not provide a Node.js executable for the requested Node.js."
+                }
+                .solution {
+                    "Check the configuration of the Node.js toolchain, or set 'kotlin.js.nodeJsToolchainMode=download' to let the Kotlin Gradle Plugin download Node.js."
                 }
         }
     }

@@ -2020,13 +2020,6 @@ public interface KaFirDiagnostic<PSI : PsiElement> : KaDiagnosticWithPsi<PSI> {
 
     @KaUnstableDiagnosticApi
     @SubclassOptInRequired(KaImplementationDetail::class)
-    public interface JsNameProhibitedForOverride : KaFirDiagnostic<KtElement> {
-        override val diagnosticClass: KClass<JsNameProhibitedForOverride>
-            get() = JsNameProhibitedForOverride::class
-    }
-
-    @KaUnstableDiagnosticApi
-    @SubclassOptInRequired(KaImplementationDetail::class)
     public interface JsNameOnPrimaryConstructorProhibited : KaFirDiagnostic<KtElement> {
         override val diagnosticClass: KClass<JsNameOnPrimaryConstructorProhibited>
             get() = JsNameOnPrimaryConstructorProhibited::class
@@ -2191,6 +2184,13 @@ public interface KaFirDiagnostic<PSI : PsiElement> : KaDiagnosticWithPsi<PSI> {
             get() = NativeAnnotationsAllowedOnlyOnMemberFun::class
 
         public val type: KaType
+    }
+
+    @KaUnstableDiagnosticApi
+    @SubclassOptInRequired(KaImplementationDetail::class)
+    public interface JsNameProhibitedForOverride : KaFirDiagnostic<KtElement> {
+        override val diagnosticClass: KClass<JsNameProhibitedForOverride>
+            get() = JsNameProhibitedForOverride::class
     }
 
     @KaUnstableDiagnosticApi
@@ -3094,6 +3094,7 @@ public interface KaFirDiagnostic<PSI : PsiElement> : KaDiagnosticWithPsi<PSI> {
             get() = IdentitySensitiveOperationOnWillBecomeValueClass::class
 
         public val type: KaType
+        public val willBecomeValueLikeAnnotation: ClassId
     }
 
     @KaUnstableDiagnosticApi
@@ -4626,15 +4627,6 @@ public interface KaFirDiagnostic<PSI : PsiElement> : KaDiagnosticWithPsi<PSI> {
         public val atomicRef: ClassId
         public val argumentType: KaType
         public val suggestedType: ClassId?
-    }
-
-    @KaUnstableDiagnosticApi
-    @SubclassOptInRequired(KaImplementationDetail::class)
-    public interface AtomicRefCallArgumentWithoutConsistentIdentity : KaFirDiagnostic<PsiElement> {
-        override val diagnosticClass: KClass<AtomicRefCallArgumentWithoutConsistentIdentity>
-            get() = AtomicRefCallArgumentWithoutConsistentIdentity::class
-
-        public val argumentType: KaType
     }
 
     @KaUnstableDiagnosticApi
@@ -9684,15 +9676,6 @@ public interface KaFirDiagnostic<PSI : PsiElement> : KaDiagnosticWithPsi<PSI> {
 
     @KaUnstableDiagnosticApi
     @SubclassOptInRequired(KaImplementationDetail::class)
-    public interface SynchronizedBlockOnJavaValueBasedClass : KaFirDiagnostic<KtElement> {
-        override val diagnosticClass: KClass<SynchronizedBlockOnJavaValueBasedClass>
-            get() = SynchronizedBlockOnJavaValueBasedClass::class
-
-        public val type: KaType
-    }
-
-    @KaUnstableDiagnosticApi
-    @SubclassOptInRequired(KaImplementationDetail::class)
     public interface SynchronizedBlockOnValueClassOrPrimitiveError : KaFirDiagnostic<PsiElement> {
         override val diagnosticClass: KClass<SynchronizedBlockOnValueClassOrPrimitiveError>
             get() = SynchronizedBlockOnValueClassOrPrimitiveError::class
@@ -10636,15 +10619,6 @@ public interface KaFirDiagnostic<PSI : PsiElement> : KaDiagnosticWithPsi<PSI> {
 
     @KaUnstableDiagnosticApi
     @SubclassOptInRequired(KaImplementationDetail::class)
-    public interface IdentityHashCodeOnValueType : KaFirDiagnostic<KtElement> {
-        override val diagnosticClass: KClass<IdentityHashCodeOnValueType>
-            get() = IdentityHashCodeOnValueType::class
-
-        public val type: KaType
-    }
-
-    @KaUnstableDiagnosticApi
-    @SubclassOptInRequired(KaImplementationDetail::class)
     public interface VariadicFunctionPointersAreNotSupported : KaFirDiagnostic<KtElement> {
         override val diagnosticClass: KClass<VariadicFunctionPointersAreNotSupported>
             get() = VariadicFunctionPointersAreNotSupported::class
@@ -10712,6 +10686,27 @@ public interface KaFirDiagnostic<PSI : PsiElement> : KaDiagnosticWithPsi<PSI> {
     public interface WrongJsFunTarget : KaFirDiagnostic<PsiElement> {
         override val diagnosticClass: KClass<WrongJsFunTarget>
             get() = WrongJsFunTarget::class
+    }
+
+    @KaUnstableDiagnosticApi
+    @SubclassOptInRequired(KaImplementationDetail::class)
+    public interface JsNameOnPropertyAccessor : KaFirDiagnostic<KtElement> {
+        override val diagnosticClass: KClass<JsNameOnPropertyAccessor>
+            get() = JsNameOnPropertyAccessor::class
+    }
+
+    @KaUnstableDiagnosticApi
+    @SubclassOptInRequired(KaImplementationDetail::class)
+    public interface JsNameOnConstructor : KaFirDiagnostic<KtElement> {
+        override val diagnosticClass: KClass<JsNameOnConstructor>
+            get() = JsNameOnConstructor::class
+    }
+
+    @KaUnstableDiagnosticApi
+    @SubclassOptInRequired(KaImplementationDetail::class)
+    public interface JsNameOnNonExternalDeclaration : KaFirDiagnostic<KtElement> {
+        override val diagnosticClass: KClass<JsNameOnNonExternalDeclaration>
+            get() = JsNameOnNonExternalDeclaration::class
     }
 
     @KaUnstableDiagnosticApi

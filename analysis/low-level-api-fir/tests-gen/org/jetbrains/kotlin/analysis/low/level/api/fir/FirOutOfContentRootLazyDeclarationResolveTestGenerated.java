@@ -791,6 +791,18 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
   }
 
   @Test
+  @TestMetadata("superTypeAnnotationArgumentWithTypeRef.kt")
+  public void testSuperTypeAnnotationArgumentWithTypeRef() {
+    run("superTypeAnnotationArgumentWithTypeRef.kt");
+  }
+
+  @Test
+  @TestMetadata("superTypeErrorAnnotationArgumentWithTypeRef.kt")
+  public void testSuperTypeErrorAnnotationArgumentWithTypeRef() {
+    run("superTypeErrorAnnotationArgumentWithTypeRef.kt");
+  }
+
+  @Test
   @TestMetadata("superTypes.kt")
   public void testSuperTypes() {
     run("superTypes.kt");
@@ -969,6 +981,44 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("variable_param_property.kt")
     public void testVariable_param_property() {
       run("variable_param_property.kt");
+    }
+  }
+
+  @Nested
+  @TestMetadata("analysis/low-level-api-fir/testData/lazyResolve/boundsWithCallableMembers")
+  @TestDataPath("$PROJECT_ROOT")
+  public class BoundsWithCallableMembers {
+    private void run(String fileName) {
+      runTest("analysis/low-level-api-fir/testData/lazyResolve/boundsWithCallableMembers/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInBoundsWithCallableMembers() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/low-level-api-fir/testData/lazyResolve/boundsWithCallableMembers"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("classBound.kt")
+    public void testClassBound() {
+      run("classBound.kt");
+    }
+
+    @Test
+    @TestMetadata("nullableUnionBound.kt")
+    public void testNullableUnionBound() {
+      run("nullableUnionBound.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionBound.kt")
+    public void testTypeAliasToUnionBound() {
+      run("typeAliasToUnionBound.kt");
+    }
+
+    @Test
+    @TestMetadata("unionBound.kt")
+    public void testUnionBound() {
+      run("unionBound.kt");
     }
   }
 
@@ -1175,6 +1225,12 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("emptyInterfaceWithSuper.kt")
     public void testEmptyInterfaceWithSuper() {
       run("emptyInterfaceWithSuper.kt");
+    }
+
+    @Test
+    @TestMetadata("errorClass.kt")
+    public void testErrorClass() {
+      run("errorClass.kt");
     }
 
     @Test
@@ -2350,6 +2406,12 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     }
 
     @Test
+    @TestMetadata("unionTypes.kt")
+    public void testUnionTypes() {
+      run("unionTypes.kt");
+    }
+
+    @Test
     @TestMetadata("unresolvedAnnotationOnFunctionType.kt")
     public void testUnresolvedAnnotationOnFunctionType() {
       run("unresolvedAnnotationOnFunctionType.kt");
@@ -3070,6 +3132,30 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     }
 
     @Test
+    @TestMetadata("typeAliasFromDependencyWithShadowingInterfaceLoop.kt")
+    public void testTypeAliasFromDependencyWithShadowingInterfaceLoop() {
+      run("typeAliasFromDependencyWithShadowingInterfaceLoop.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionAnnotatedForwardReference.kt")
+    public void testTypeAliasToUnionAnnotatedForwardReference() {
+      run("typeAliasToUnionAnnotatedForwardReference.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionAnnotationArgumentWithTypeRef.kt")
+    public void testTypeAliasToUnionAnnotationArgumentWithTypeRef() {
+      run("typeAliasToUnionAnnotationArgumentWithTypeRef.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionErrorAnnotationArgumentWithTypeRef.kt")
+    public void testTypeAliasToUnionErrorAnnotationArgumentWithTypeRef() {
+      run("typeAliasToUnionErrorAnnotationArgumentWithTypeRef.kt");
+    }
+
+    @Test
     @TestMetadata("typeAliasToUnionForwardReference.kt")
     public void testTypeAliasToUnionForwardReference() {
       run("typeAliasToUnionForwardReference.kt");
@@ -3079,6 +3165,36 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("typeAliasToUnionForwardReferenceNonError.kt")
     public void testTypeAliasToUnionForwardReferenceNonError() {
       run("typeAliasToUnionForwardReferenceNonError.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionFromDependencyWithShadowedErrorClass.kt")
+    public void testTypeAliasToUnionFromDependencyWithShadowedErrorClass() {
+      run("typeAliasToUnionFromDependencyWithShadowedErrorClass.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionFromDependencyWithShadowingLoop.kt")
+    public void testTypeAliasToUnionFromDependencyWithShadowingLoop() {
+      run("typeAliasToUnionFromDependencyWithShadowingLoop.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionInTypeArgument.kt")
+    public void testTypeAliasToUnionInTypeArgument() {
+      run("typeAliasToUnionInTypeArgument.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionUsageForwardReference.kt")
+    public void testTypeAliasToUnionUsageForwardReference() {
+      run("typeAliasToUnionUsageForwardReference.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionUsageForwardReferenceMultiFile.kt")
+    public void testTypeAliasToUnionUsageForwardReferenceMultiFile() {
+      run("typeAliasToUnionUsageForwardReferenceMultiFile.kt");
     }
 
     @Test
@@ -3141,6 +3257,12 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("emptyInterfaceWithSuper.kt")
     public void testEmptyInterfaceWithSuper() {
       run("emptyInterfaceWithSuper.kt");
+    }
+
+    @Test
+    @TestMetadata("errorClassWithSuper.kt")
+    public void testErrorClassWithSuper() {
+      run("errorClassWithSuper.kt");
     }
 
     @Test

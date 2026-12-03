@@ -16,7 +16,6 @@ org.jetbrains.kotlin.types.expressions.OperatorConventions:ASSIGNMENT_OPERATIONS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:ASSIGNMENT_OPERATION_COUNTERPARTS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:ASSIGN_METHOD
 org.jetbrains.kotlin.types.expressions.OperatorConventions:BINARY_OPERATION_NAMES
-org.jetbrains.kotlin.types.expressions.OperatorConventions:BOOLEAN_OPERATIONS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:BYTE
 org.jetbrains.kotlin.types.expressions.OperatorConventions:CHAR
 org.jetbrains.kotlin.types.expressions.OperatorConventions:COMPARISON_OPERATIONS
@@ -24,12 +23,10 @@ org.jetbrains.kotlin.types.expressions.OperatorConventions:CONVENTION_NAMES
 org.jetbrains.kotlin.types.expressions.OperatorConventions:DOUBLE
 org.jetbrains.kotlin.types.expressions.OperatorConventions:EQUALS_OPERATIONS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:FLOAT
-org.jetbrains.kotlin.types.expressions.OperatorConventions:IDENTITY_EQUALS_OPERATIONS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:INCREMENT_OPERATIONS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:INT
 org.jetbrains.kotlin.types.expressions.OperatorConventions:IN_OPERATIONS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:LONG
-org.jetbrains.kotlin.types.expressions.OperatorConventions:NOT_OVERLOADABLE
 org.jetbrains.kotlin.types.expressions.OperatorConventions:NUMBER_CONVERSIONS
 org.jetbrains.kotlin.types.expressions.OperatorConventions:SHORT
 org.jetbrains.kotlin.types.expressions.OperatorConventions:UNARY_OPERATION_NAMES

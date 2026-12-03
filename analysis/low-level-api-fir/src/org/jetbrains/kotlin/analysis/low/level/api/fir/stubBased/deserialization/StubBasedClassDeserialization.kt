@@ -152,6 +152,7 @@ internal fun deserializeClassToSymbol(
         isInline = classOrObject.hasModifier(KtTokens.INLINE_KEYWORD)
         isFun = classOrObject.hasModifier(KtTokens.FUN_KEYWORD)
         isExternal = classOrObject.hasModifier(KtTokens.EXTERNAL_KEYWORD)
+        isRichError = classOrObject.hasModifier(KtTokens.ERROR_KEYWORD)
     }
     val annotationDeserializer = defaultAnnotationDeserializer ?: StubBasedAnnotationDeserializer(session)
     val context =
@@ -303,7 +304,7 @@ internal fun deserializeClassToSymbol(
                 // A value object declares no underlying properties, as it has no primary constructor parameters to declare them as
                 FullValueClassRepresentation(underlyingPropertyNamesToTypes = emptyList())
             } else {
-                classStub?.deserializeValueClassRepresentation(this, context.typeDeserializer)
+                classStub?.deserializeValueClassRepresentation(this, classOrObject, context.typeDeserializer)
             }
         }
 
@@ -323,23 +324,28 @@ internal fun deserializeClassToSymbol(
 
 private fun KotlinClassStubImpl.deserializeValueClassRepresentation(
     klass: FirRegularClass,
+    classOrObject: KtClassOrObject,
     typeDeserializer: StubBasedFirTypeDeserializer,
 ): ValueClassRepresentation<ConeRigidType>? = when (val representation = valueClassRepresentation) {
     null -> null
 
     is KotlinInlineClassRepresentation -> InlineClassRepresentation(
         underlyingPropertyName = representation.underlyingPropertyName,
-        underlyingType = typeDeserializer.underlyingType(representation.underlyingType, klass),
+        underlyingType = typeDeserializer.underlyingType(representation.underlyingType, klass, classOrObject),
     )
 
     is KotlinFullValueClassRepresentation -> FullValueClassRepresentation(
         underlyingPropertyNamesToTypes = representation.underlyingPropertyNamesToTypes
-            ?.map { [name, type] -> name to typeDeserializer.underlyingType(type, klass) }
+            ?.map { [name, type] -> name to typeDeserializer.underlyingType(type, klass, classOrObject) }
     )
 }
 
-private fun StubBasedFirTypeDeserializer.underlyingType(bean: KotlinRigidTypeBean, klass: FirRegularClass): ConeRigidType {
-    val type = type(bean) ?: errorWithAttachment("Cannot determine the underlying type of a value class") {
+private fun StubBasedFirTypeDeserializer.underlyingType(
+    bean: KotlinRigidTypeBean,
+    klass: FirRegularClass,
+    classOrObject: KtClassOrObject,
+): ConeRigidType {
+    val type = type(bean, classOrObject) ?: errorWithAttachment("Cannot determine the underlying type of a value class") {
         withEntry("underlyingType", bean.toString())
         withFirEntry("class", klass)
     }

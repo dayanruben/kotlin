@@ -427,19 +427,6 @@ fun IrValueParameter.hasDefaultValue(predicate: (IrValueParameter) -> Boolean = 
 )
 
 @ObsoleteDescriptorBasedAPI
-fun ReferenceSymbolTable.referenceClassifier(classifier: ClassifierDescriptor): IrClassifierSymbol =
-    when (classifier) {
-        is TypeParameterDescriptor ->
-            descriptorExtension.referenceTypeParameter(classifier)
-        is ScriptDescriptor ->
-            descriptorExtension.referenceScript(classifier)
-        is ClassDescriptor ->
-            descriptorExtension.referenceClass(classifier)
-        else ->
-            throw IllegalArgumentException("Unexpected classifier descriptor: $classifier")
-    }
-
-@ObsoleteDescriptorBasedAPI
 fun ReferenceSymbolTable.referenceFunction(callable: CallableDescriptor): IrFunctionSymbol =
     when (callable) {
         is ClassConstructorDescriptor ->
@@ -988,7 +975,6 @@ private fun IrSimpleType.remapTypeParameters(
     if (errorUnionElements.isNotEmpty()) {
         return irRichErrorType(
             anyClassifier = classifier,
-            nullability = nullability,
             errorUnionElements = errorUnionElements.map { it.remapTypeParameters(source, target, srcToDstParameterMap) },
             annotations = annotations,
         )
@@ -1651,7 +1637,7 @@ fun Any?.toIrConst(irType: IrType, startOffset: Int = SYNTHETIC_OFFSET, endOffse
         ?: throw UnsupportedOperationException("Unsupported const element type ${irType.makeNotNull().render()}")
 
 
-fun <S : IrBindableSymbol<*, O>, O : IrSymbolOwner> S.getOwnerIfBound(): O? = if (isBound) owner else null
+fun <S : IrBindableSymbol<O>, O : IrSymbolOwner> S.getOwnerIfBound(): O? = if (isBound) owner else null
 
 val IrSimpleFunction.isTrivialGetter: Boolean
     get() {

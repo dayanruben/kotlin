@@ -26,6 +26,14 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 
 /**
+ * Implemented by the compiler services facade of a JPS-managed daemon compilation, which collects the index, so
+ * [org.jetbrains.kotlin.buildtools.internal.BaseCompilationOperationImpl] can write it after a successful compilation.
+ */
+internal interface CompilerReferenceIndexCollectorProvider {
+    val compilerReferenceIndexCollector: CompilerReferenceIndexCollector?
+}
+
+/**
  * A collector of the compiler reference index for a compilation without incremental caches.
  *
  * Lookups come from [lookupTracker], and subtypes from the Kotlin metadata of the class files reported to
@@ -56,7 +64,7 @@ internal class CompilerReferenceIndexCollector(
     fun write(metadataVersion: MetadataVersion) {
         directory.createDirectories()
         val serializer = CriDataSerializerImpl()
-        val lookupData = serializer.serializeLookups(lookupTracker.lookups.toHashMap(), BasicFileToPathConverter)
+        val lookupData = serializer.serializeLookups(lookupTracker.lookups.asMap(), BasicFileToPathConverter)
         val subtypes = collectSubtypes(metadataVersion)
         directory.resolve(LOOKUPS_FILENAME).toFile().appendBytes(lookupData.lookups)
         directory.resolve(FILE_IDS_TO_PATHS_FILENAME).toFile().appendBytes(lookupData.fileIdsToPaths)

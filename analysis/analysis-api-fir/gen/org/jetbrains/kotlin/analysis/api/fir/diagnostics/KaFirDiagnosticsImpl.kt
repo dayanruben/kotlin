@@ -1442,11 +1442,6 @@ internal class JsNameProhibitedForNamedNativeImpl(
     token: KaLifetimeToken,
 ) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.JsNameProhibitedForNamedNative
 
-internal class JsNameProhibitedForOverrideImpl(
-    firDiagnostic: KtDiagnosticWithSource,
-    token: KaLifetimeToken,
-) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.JsNameProhibitedForOverride
-
 internal class JsNameOnPrimaryConstructorProhibitedImpl(
     firDiagnostic: KtDiagnosticWithSource,
     token: KaLifetimeToken,
@@ -1563,6 +1558,11 @@ internal class NativeAnnotationsAllowedOnlyOnMemberFunImpl(
     firDiagnostic: KtDiagnosticWithSource,
     token: KaLifetimeToken,
 ) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.NativeAnnotationsAllowedOnlyOnMemberFun
+
+internal class JsNameProhibitedForOverrideImpl(
+    firDiagnostic: KtDiagnosticWithSource,
+    token: KaLifetimeToken,
+) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.JsNameProhibitedForOverride
 
 internal class JsModuleProhibitedOnVarInModuleFileErrorImpl(
     override val message: String,
@@ -2193,6 +2193,7 @@ internal class IdentitySensitiveOperationsWithValueTypeImpl(
 
 internal class IdentitySensitiveOperationOnWillBecomeValueClassImpl(
     override val type: KaType,
+    override val willBecomeValueLikeAnnotation: ClassId,
     firDiagnostic: KtDiagnosticWithSource,
     token: KaLifetimeToken,
 ) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.IdentitySensitiveOperationOnWillBecomeValueClass
@@ -3276,12 +3277,6 @@ internal class AtomicRefWithoutConsistentIdentityImpl(
     firDiagnostic: KtDiagnosticWithSource,
     token: KaLifetimeToken,
 ) : KaAbstractFirDiagnostic<PsiElement>(firDiagnostic, token), KaFirDiagnostic.AtomicRefWithoutConsistentIdentity
-
-internal class AtomicRefCallArgumentWithoutConsistentIdentityImpl(
-    override val argumentType: KaType,
-    firDiagnostic: KtDiagnosticWithSource,
-    token: KaLifetimeToken,
-) : KaAbstractFirDiagnostic<PsiElement>(firDiagnostic, token), KaFirDiagnostic.AtomicRefCallArgumentWithoutConsistentIdentity
 
 internal class ExtensionInClassReferenceNotAllowedImpl(
     override val referencedDeclaration: KaCallableSymbol,
@@ -6836,12 +6831,6 @@ internal class InapplicableJvmFieldWarningImpl(
     token: KaLifetimeToken,
 ) : KaAbstractFirDiagnostic<KtAnnotationEntry>(firDiagnostic, token), KaFirDiagnostic.InapplicableJvmFieldWarning
 
-internal class SynchronizedBlockOnJavaValueBasedClassImpl(
-    override val type: KaType,
-    firDiagnostic: KtDiagnosticWithSource,
-    token: KaLifetimeToken,
-) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.SynchronizedBlockOnJavaValueBasedClass
-
 internal class SynchronizedBlockOnValueClassOrPrimitiveErrorImpl(
     override val valueClassOrPrimitive: KaType,
     firDiagnostic: KtDiagnosticWithSource,
@@ -7497,12 +7486,6 @@ internal class NativeSpecificAtomicImpl(
     token: KaLifetimeToken,
 ) : KaAbstractFirDiagnostic<KtTypeReference>(firDiagnostic, token), KaFirDiagnostic.NativeSpecificAtomic
 
-internal class IdentityHashCodeOnValueTypeImpl(
-    override val type: KaType,
-    firDiagnostic: KtDiagnosticWithSource,
-    token: KaLifetimeToken,
-) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.IdentityHashCodeOnValueType
-
 internal class VariadicFunctionPointersAreNotSupportedImpl(
     override val function: KaSymbol,
     firDiagnostic: KtDiagnosticWithSource,
@@ -7551,6 +7534,21 @@ internal class WrongJsFunTargetImpl(
     firDiagnostic: KtDiagnosticWithSource,
     token: KaLifetimeToken,
 ) : KaAbstractFirDiagnostic<PsiElement>(firDiagnostic, token), KaFirDiagnostic.WrongJsFunTarget
+
+internal class JsNameOnPropertyAccessorImpl(
+    firDiagnostic: KtDiagnosticWithSource,
+    token: KaLifetimeToken,
+) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.JsNameOnPropertyAccessor
+
+internal class JsNameOnConstructorImpl(
+    firDiagnostic: KtDiagnosticWithSource,
+    token: KaLifetimeToken,
+) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.JsNameOnConstructor
+
+internal class JsNameOnNonExternalDeclarationImpl(
+    firDiagnostic: KtDiagnosticWithSource,
+    token: KaLifetimeToken,
+) : KaAbstractFirDiagnostic<KtElement>(firDiagnostic, token), KaFirDiagnostic.JsNameOnNonExternalDeclaration
 
 internal class NestedWasmExportImpl(
     firDiagnostic: KtDiagnosticWithSource,

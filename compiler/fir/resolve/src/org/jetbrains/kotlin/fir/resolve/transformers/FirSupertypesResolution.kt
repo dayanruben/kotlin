@@ -301,10 +301,12 @@ open class FirSupertypeResolverVisitor(
     ): T {
         val scopes = scopeProvider.prepareOuterScopes(classLikeDeclaration, forStaticNestedClass = false)
 
+        // Only the components of unions are expanded, as the session may not know the expansions of other type aliases yet
         val transformer = FirSpecificTypeResolverTransformer(
             session,
             supertypeSupplier = supertypeComputationSession.supertypesSupplier,
-            expandTypeAliases = expandUnionComponents,
+            expandTypeAliases = false,
+            expandUnionComponents = expandUnionComponents,
         )
 
         val newUseSiteFile =
@@ -925,9 +927,10 @@ open class SupertypeComputationSession {
                                 classLikeDeclaration,
                                 expandUnionComponents = true
                             ) { transformer, configuration ->
-                                // Unresolve nested type refs because arguments in `List<String | TA>` are resolved by FirSpecificTypeResolverTransformer.
-                                val unresolvedTypeRef = FirUnresolveTypeRefsTransformer.transformTypeRef(originalTypeRef, null)
-                                transformer.transformTypeRef(unresolvedTypeRef, configuration)
+                                // The first round resolved nested type refs like the arguments in `List<String | TA>` in place, and other
+                                // nodes may share them, like explicit constructor calls, so they are re-resolved in place
+                                originalTypeRef.transformChildren(FirReResolveTypeRefsTransformer(transformer), configuration)
+                                transformer.transformTypeRef(originalTypeRef, configuration)
                             }
                         } else {
                             supertypeRef
