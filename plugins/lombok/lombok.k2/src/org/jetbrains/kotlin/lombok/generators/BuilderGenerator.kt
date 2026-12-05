@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
+import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
@@ -67,6 +68,10 @@ class BuilderGenerator(session: FirSession) : AbstractBuilderGenerator<Builder>(
 
     override fun getBuilderType(builderSymbol: FirClassSymbol<*>): ConeKotlinType {
         return builderSymbol.defaultType()
+    }
+
+    override fun shouldSkipClass(classSymbol: FirClassSymbol<*>): Boolean {
+        return lombokService.getSuperBuilder(classSymbol) != null
     }
 
     override fun MutableMap<Name, MutableList<FirNamedFunctionSymbol>>.addSpecialBuilderMethods(
@@ -133,9 +138,10 @@ class BuilderGenerator(session: FirSession) : AbstractBuilderGenerator<Builder>(
     override fun MutableList<BuilderDescription<Builder>>.addAnnotatedCallables(owner: FirRegularClassSymbol) {
         for (declarationSymbol in @OptIn(DirectDeclarationsAccess::class) owner.declarationSymbols) {
             if (declarationSymbol is FirFunctionSymbol<*>) {
-                // Left alone; `FirLombokBuilderChecker` reports it as
-                // `BUILDER_WITH_RECEIVER_OR_CONTEXT_PARAMETERS`.
+                // Prohibited by BUILDER_WITH_RECEIVER_OR_CONTEXT_PARAMETERS error
                 if (declarationSymbol.hasReceiverOrContextParameters) continue
+                // Prohibited by SUSPEND_BUILDER_METHOD error
+                if (declarationSymbol.isSuspend) continue
                 // A constructor builder instantiates the very class the constructor belongs to, so it is
                 // dropped wherever the class-level one is. A function builder is untouched: it builds
                 // whatever the function returns, which need not be this class.
