@@ -40,7 +40,6 @@ import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression
 import org.jetbrains.kotlin.psi.KtConstructor
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall
-import org.jetbrains.kotlin.psi.KtContextReceiver
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtDeclarationWithBody
 import org.jetbrains.kotlin.psi.KtDelegatedSuperTypeEntry
@@ -8946,6 +8945,12 @@ private fun KaDiagnosticConverterBuilder.addConversions179() {
             token,
         )
     }
+    add(FirErrors.COMPANION_EXTENSION_UNION_RECEIVER) { firDiagnostic ->
+        CompanionExtensionUnionReceiverImpl(
+            firDiagnostic as KtDiagnosticWithSource,
+            token,
+        )
+    }
 }
 
 private fun KaDiagnosticConverterBuilder.addConversions180() {
@@ -9031,6 +9036,13 @@ private fun KaDiagnosticConverterBuilder.addConversions182() {
     }
     add(FirErrors.TAILREC_ON_VIRTUAL_MEMBER_ERROR) { firDiagnostic ->
         TailrecOnVirtualMemberErrorImpl(
+            firDiagnostic as KtDiagnosticWithSource,
+            token,
+        )
+    }
+    add(FirErrors.COMPANION_EXTENSION_ILLEGAL_RECEIVER) { firDiagnostic ->
+        CompanionExtensionIllegalReceiverImpl(
+            firSymbolBuilder.typeBuilder.buildKtType(firDiagnostic.a),
             firDiagnostic as KtDiagnosticWithSource,
             token,
         )
