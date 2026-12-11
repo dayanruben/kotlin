@@ -4,6 +4,8 @@
 
 package org.jetbrains.dokka
 
+import org.jetbrains.kotlin.documentation.KdVisibility
+import org.jetbrains.kotlin.documentation.analyzer.KdAnalyzerFilters
 import java.io.File
 import java.io.Serializable
 
@@ -27,7 +29,7 @@ internal object DokkaDefaults {
 
     const val jdkVersion: Int = 8
 
-    val documentedVisibilities: Set<DokkaConfiguration.Visibility> = setOf(DokkaConfiguration.Visibility.PUBLIC)
+    val documentedVisibilities: Set<KdVisibility> = setOf(KdVisibility.PUBLIC, KdVisibility.PROTECTED)
 
     val pluginsConfiguration: List<PluginConfigurationImpl> = mutableListOf()
 
@@ -126,6 +128,8 @@ internal interface DokkaConfiguration : Serializable {
      */
     val disposeGlobalAnalysisServices: Boolean
 
+    val filters: KdAnalyzerFilters
+
     enum class SerializationFormat : Serializable {
         JSON, XML
     }
@@ -167,38 +171,6 @@ internal interface DokkaConfiguration : Serializable {
          * A set of annotation fully qualified names (FQNs) to suppress declarations annotated with.
          */
         val suppressAnnotatedWith: Set<String>
-        val documentedVisibilities: Set<Visibility>
-    }
-
-    enum class Visibility {
-        /**
-         * `public` modifier for Java, default visibility for Kotlin
-         */
-        PUBLIC,
-
-        /**
-         * `private` modifier for both Kotlin and Java
-         */
-        PRIVATE,
-
-        /**
-         * `protected` modifier for both Kotlin and Java
-         */
-        PROTECTED,
-
-        /**
-         * Kotlin-specific `internal` modifier
-         */
-        INTERNAL,
-
-        /**
-         * Java-specific package-private visibility (no modifier)
-         */
-        PACKAGE;
-
-    companion object {
-            fun fromString(value: String): Visibility = valueOf(value.uppercase())
-        }
     }
 
     interface DokkaModuleDescription : Serializable {
@@ -214,7 +186,6 @@ internal interface DokkaConfiguration : Serializable {
         val reportUndocumented: Boolean?
         val skipDeprecated: Boolean
         val suppress: Boolean
-        val documentedVisibilities: Set<Visibility>
     }
 
 }
