@@ -256,6 +256,67 @@ class SwiftExportIT : KGPBaseTest() {
         }
     }
 
+    @OptIn(ExperimentalSwiftExportDsl::class)
+    @DisplayName("KT-76099: renaming the exported module removes the old module from the products directory")
+    @GradleTest
+    fun testRenamedModuleIsRemovedFromBuiltProductsDirectory(
+        gradleVersion: GradleVersion,
+        @TempDir testBuildDir: Path,
+    ) {
+        project("empty", gradleVersion) {
+            plugins {
+                kotlin("multiplatform")
+            }
+            settingsBuildScriptInjection {
+                settings.rootProject.name = "shared"
+            }
+            buildScriptInjection {
+                project.applyMultiplatform {
+                    iosArm64()
+                    sourceSets.commonMain.get().compileStubSourceWithSourceSetName()
+                }
+                export.swift {
+                    moduleName.set(project.providers.gradleProperty("swiftModuleName"))
+                    xcodeIntegration()
+                }
+            }
+
+            val builtProductsDir = projectPath.resolve("build/builtProductsDir").toFile()
+            fun buildWithModuleName(moduleName: String) = build(
+                ":embedSwiftExportForXcode",
+                "-PswiftModuleName=$moduleName",
+                environmentVariables = swiftExportEmbedAndSignEnvVariables(testBuildDir),
+            )
+            // The library, the module and the bridge headers, under any of the module's names
+            fun moduleProducts() = builtProductsDir.list().orEmpty().filter { it.contains("shared", ignoreCase = true) }
+                .toSet()
+
+            buildWithModuleName("Shared")
+            buildWithModuleName("SharedRenamed")
+            // Otherwise `import Shared` still compiles, and the app links the old library
+            assertEquals(
+                setOf("libSharedRenamed.a", "SharedRenamed.swiftmodule", "SharedBridge_SharedRenamed"),
+                moduleProducts(),
+            )
+
+            // APFS ignores the case, so files copied over the old ones would keep their old names
+            buildWithModuleName("SHAREDRENAMED")
+            assertEquals(
+                setOf("libSHAREDRENAMED.a", "SHAREDRENAMED.swiftmodule", "SharedBridge_SHAREDRENAMED"),
+                moduleProducts(),
+            )
+
+            // No object files of the earlier module names in the library
+            val archivedObjects = runProcess(listOf("ar", "-t", "libSHAREDRENAMED.a"), builtProductsDir)
+                .output.lines().toSet()
+            val oldModuleObjects = setOf(
+                "Shared.o", "SharedBridge_Shared.o", "SharedRenamed.o", "SharedBridge_SharedRenamed.o",
+            )
+            assertEquals(emptySet(), oldModuleObjects intersect archivedObjects)
+            assertTrue("SHAREDRENAMED.o" in archivedObjects, "The module isn't in the library: $archivedObjects")
+        }
+    }
+
     @TestMetadata("emptyxcode")
     @DisplayName("KT-89354: what xcodebuild writes into its products directory keeps the Swift Export pipeline up-to-date")
     @GradleTest

@@ -63,6 +63,7 @@ If you're not sure about the area, ask the user.
 | Backend: WASM            |                        | compiler/ir/backend.wasm/                                 | [AGENTS.md](../compiler/AGENTS.md)                                               |
 | Build Tools API          |                        | compiler/build-tools/                                     | [AGENTS.md](../compiler/build-tools/AGENTS.md)                                   |
 | Build Tools Libraries    |                        | build-tools/libraries/                                    | [AGENTS.md](../build-tools/libraries/AGENTS.md)                                  |
+| Build conventions        |                        | repo/gradle-build-conventions/                            | [AGENTS.md](../repo/gradle-build-conventions/AGENTS.md)                          |
 | Compiler plugins         |                        | plugins/                                                  | —                                                                                |
 | Dependency updates       |                        | gradle/                                                   | [ReadMe.md](../ReadMe.md#updating-a-dependency)                                  |
 | FIR (K2 frontend)        | `Fir*`                 | compiler/fir/                                             | [AGENTS.md](../compiler/fir/AGENTS.md)                                           |
@@ -82,7 +83,7 @@ If you're not sure about the area, ask the user.
 
 Managed test data (most of `analysis/`, `compiler/psi/psi-impl`, and the diagnostic test data of the compiler and its
 plugins) is checked and updated only with
-`python3 analysis/test-data-manager/test-data-manager.py check|update --path <dir-or-file>`, never with the commands below;
+`analysis/test-data-manager/test-data-manager check|update --path <dir-or-file>`, never with the commands below;
 see [Working with Test Data](../analysis/AGENTS.md#working-with-test-data).
 
 Use `-q` (quiet) flag to reduce output noise. Example of commands for areas WITHOUT specialized tooling:

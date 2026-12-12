@@ -22,6 +22,7 @@ Comment lines at the top of the file control test behavior:
 | `// FILE: Name.kt` / `// FILE: Name.java`                 | Multi-file test (splits single `.kt` file into virtual files)                                                                |
 | `// LATEST_LV_DIFFERENCE`                                 | The test has a `.latestLV.kt`; in the `.kt` file and all its variants exactly then, see [Variant runners](#variant-runners)   |
 | `// LANGUAGE_FEATURE_TOGGLED: FeatureName`                | Enables the feature, and the test also runs with it disabled, see [Variant runners](#variant-runners)                        |
+| `// COMPARE_PARSE_TREES`                                  | The parse trees (PSI, LightTree, KMP) may report different diagnostics, see [Inline Diagnostic Markers](#inline-diagnostic-markers) |
 | `// LL_FIR_DIVERGENCE`                                    | Opens and closes the comment at the top of an `.ll.kt` (`.ll.wasmJs.kt`, …) explaining why LL FIR reports other diagnostics  |
 
 stdlib is not available by default: functions like `println` produce `UNRESOLVED_REFERENCE` without `// WITH_STDLIB`.
@@ -33,6 +34,11 @@ Diagnostic assertions are placed inline around the code that should produce them
 - `<!DIAGNOSTIC_NAME!>code<!>` — asserts `code` produces that diagnostic
 - `<!DIAGNOSTIC_NAME("arg1; arg2")!>code<!>` — with diagnostic arguments (needs `RENDER_DIAGNOSTIC_ARGUMENTS`)
 - `<!DIAG1, DIAG2!>code<!>` — multiple diagnostics on same code span
+- `<!DIAGNOSTIC_NAME{LT}!>code<!>`, `<!DIAGNOSTIC_NAME{PSI;KMP}!>code<!>` — with parse tree attributes: the diagnostic is reported only
+  for these parse trees (`PSI`, `LT` for LightTree, `KMP`). A marker without them is reported for all the parse trees. The attributes
+  appear only in a test with `COMPARE_PARSE_TREES`, which is added by hand; without it, a difference between the parse trees fails the
+  test. The tests write the attributes, don't write or edit them. The compiler tests run with LightTree and KMP, the LL tests with PSI.
+  An attribute repeated N times stands for N identical diagnostics on the code span: `{PSI;PSI}` is two of them for PSI
 
 ### Debug Info Markers
 
@@ -47,7 +53,7 @@ Diagnostic assertions are placed inline around the code that should produce them
 
 Find this out first: it decides how the test data is updated.
 
-**Managed tests** are updated and checked only with the [wrapper script](../../../analysis/AGENTS.md#working-with-test-data) of the
+**Managed tests** are updated and checked only with the [wrapper](../../../analysis/AGENTS.md#working-with-test-data) of the
 [test data manager](../../../analysis/test-data-manager/README.md): `update` writes their test data, `check` only compares it. `--path`
 picks the modules, so one run covers the compiler and the LL tests of a file:
 
@@ -69,6 +75,11 @@ picks the modules, so one run covers the compiler and the LL tests of a file:
 it. The flag applies to the suites of that run only. It leaves the files of the managed tests in the run alone, but an unmanaged suite
 writes the file it read even where a managed test reads it too, e.g., a `.kt` file of `testsWithAnyBackend/`.
 
+- The KMP parse tree tests of `:compiler:jvm.tests`: `PhasedJvmDiagnosticKmpTreeTestGenerated` over `tests/`, `testsWithAnyBackend/` and
+  `testsWithStdLib/`, and `FirKmpTreeDiagnosticTestSpecGenerated` over `specTests/`. They read the `.kt` files that the golden tests
+  write, not the variants. Their diagnostics may differ from the golden ones only in a test with `COMPARE_PARSE_TREES`, where the
+  difference is kept in the [parse tree attributes](#inline-diagnostic-markers): if such a test fails after `update`, run the KMP suite
+  with the flag, review the attributes it wrote, and run `update` on the file again.
 - The JS, Wasm and Native compiler diagnostic tests (`:js:js.tests`, `:wasm:wasm.tests`,
   `:native:native.tests:klib-ir-inliner:withPlatformLibs`) over `testsWithJsStdLib/`, `wasmTests/`, `wasmWasiTests/`, `nativeTests/`, and
   over `testsWithAnyBackend/` and `tests/defaultArguments/`, whose `.kt` files the golden test writes too.
@@ -103,7 +114,7 @@ writes the file it read even where a managed test reads it too, e.g., a `.kt` fi
 3. **Run `update`** on the new file, in [the order of the runs](#which-tests-read-a-test-data-file) (if only unmanaged suites read it, run
    them instead and skip to step 7):
    ```bash
-   python3 analysis/test-data-manager/test-data-manager.py update --path compiler/testData/diagnostics/tests/resolve/problems/myTest.kt
+   analysis/test-data-manager/test-data-manager update --path compiler/testData/diagnostics/tests/resolve/problems/myTest.kt
    ```
    It writes the diagnostic markers into the `.kt` file, and creates the variants and dumps whose output differs. The phased compiler
    tests also write the `GENERATED_FIR_TAGS` footer and `RUN_PIPELINE_TILL`, see [Phases](#phases).
