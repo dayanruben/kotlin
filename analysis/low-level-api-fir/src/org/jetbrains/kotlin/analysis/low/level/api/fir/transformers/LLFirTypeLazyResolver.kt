@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.fir.types.FirErrorTypeRef
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.utils.exceptions.withFirEntry
-import org.jetbrains.kotlin.fir.visitors.transformSingle
 import org.jetbrains.kotlin.util.PrivateForInline
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 
@@ -182,16 +181,15 @@ private class LLFirTypeTargetResolver(target: LLFirResolveTarget) : LLFirTargetR
         firScript.transformReceivers(transformer, null)
     }
 
+    @OptIn(PrivateForInline::class)
     private fun resolveClassTypes(firClass: FirRegularClass) {
         transformer.transformClassTypeParameters(firClass, null)
         transformer.withScopeCleanup {
-            firClass.transformAnnotations(transformer, null)
-        }
-
-        transformer.withClassScopes(firClass) {
-            for (contextReceiver in firClass.contextParameters) {
-                contextReceiver.transformSingle(transformer, null)
+            if (transformer.removeOuterTypeParameterScope(firClass)) {
+                transformer.scopes = transformer.staticScopes
             }
+
+            firClass.transformAnnotations(transformer, null)
         }
     }
 }

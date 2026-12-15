@@ -35,13 +35,14 @@ import org.jetbrains.kotlin.fir.types.impl.FirTypeArgumentListImpl
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.resolve.calls.tower.CandidateApplicability
+import org.jetbrains.kotlin.util.OnlyForDefaultLanguageFeatureDisabled
 import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.kotlin.utils.addToStdlib.applyIf
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 
 @ThreadSafeMutableState
-class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
+class FirTypeResolverImpl(override val session: FirSession) : FirTypeResolver(), SessionHolder {
     private val aliasedTypeExpansionGloballyDisabled: Boolean =
         !session.languageVersionSettings.getFlag(AnalysisFlags.expandTypeAliasesInTypeResolution)
 
@@ -346,19 +347,15 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
         val explicitTypeArgumentsNumber = size
         var diagnostic: ConeDiagnostic? = null
 
-        // Inside a companion block, we don't capture type parameters from outside the companion block.
-        val excludedTypeParameterOwners by lazy(NONE) {
-            configuration.lastCompanionBlockOwner?.typeParameters?.mapTo(mutableSetOf()) { it.symbol.containingDeclarationSymbol }
-                ?: emptySet()
-        }
-
         fun addImplicitTypeArgument(typeParameter: FirTypeParameterRef) {
+            @OptIn(OnlyForDefaultLanguageFeatureDisabled::class)
             if (typeParameter !is FirOuterClassTypeParameterRef
+                || LanguageFeature.ImprovedTypeParameterCapturing.isEnabled()
                 || isValidTypeParameterFromOuterDeclaration(
                     typeParameter.symbol,
                     configuration.topContainer ?: configuration.containingClassDeclarations.lastOrNull(),
                     session,
-                ) && typeParameter.symbol.containingDeclarationSymbol !in excludedTypeParameterOwners
+                )
             ) {
                 val substituted = substitutor?.substituteOrNull(typeParameter.symbol.defaultType)
                 if (substituted != null) {
@@ -590,7 +587,7 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
 
         return when {
             aliasedTypeExpansionGloballyDisabled -> unexpandedType
-            else -> unexpandedType.fullyExpandedType(session)
+            else -> unexpandedType.fullyExpandedType()
         }
     }
 
@@ -602,7 +599,6 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
         resolveDeprecations: Boolean,
         supertypeSupplier: SupertypeSupplier,
         expandTypeAliases: Boolean,
-        expandUnionComponents: Boolean,
     ): FirTypeResolutionResult {
         return when (typeRef) {
             is FirResolvedTypeRef -> error("Do not resolve, resolved type-refs")
@@ -650,43 +646,17 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
                 }
             }
             is FirUnionTypeRef -> {
-                val areComponentsExpanded = expandTypeAliases && !aliasedTypeExpansionGloballyDisabled
-                val coneTypes = typeRef.types.mapTo(mutableListOf()) { component ->
-                    // Components are expanded in the `is FirUserTypeRef` branch if both `expandTypeAliases` is set and the expansion is not
-                    // globally disabled. Otherwise, we may need to expand them here, so that we correctly report diagnostics like
-                    // NULLABLE_ERROR_COMPONENT_IN_UNION_TYPE.
-                    if (expandUnionComponents && !areComponentsExpanded) {
-                        component.coneType.fullyExpandedType(session) {
-                            supertypeSupplier.expansionForTypeAlias(it, it.symbol.sessionForExpansionOrNull(true)!!)
-                        }
-                    } else {
-                        component.coneType
-                    }
-                }
-
-                val firstType = coneTypes.first()
-                val primaryType = if (!firstType.isBoundedByRichError(session)) {
-                    coneTypes.removeAt(0)
-                    firstType.applyIf(typeRef.isMarkedNullable) {
-                        withNullability(true, session.typeContext)
-                    }
-                } else if (typeRef.isMarkedNullable) {
-                    StandardTypes.NullableNothing
-                } else {
-                    StandardTypes.Nothing
-                }
+                // The components are taken as written. Their well-formedness (e.g., that only the first component is a non-error type)
+                // is checked by FirResolvedUnionTypeRefChecker once all type aliases and type parameter bounds are resolved.
                 val attributes = typeRef.annotations.computeTypeAttributes(
                     session,
                     shouldExpandTypeAliases = true,
                     allowExtensionFunctionType = false,
                 )
-                val unionType = ConeTypeUnionizer.unionize(primaryType, coneTypes, attributes, session.typeContext)
-                val diagnostic = (unionType as? ConeErrorType)?.diagnostic
-                    ?: coneTypes.firstNotNullOfOrNull { it.errorComponentDiagnosticOrNull() }
-                FirTypeResolutionResult(
-                    diagnostic?.let { ConeErrorType(it, delegatedType = unionType, attributes = attributes) } ?: unionType,
-                    null,
-                )
+                val unionType = ConeTypeUnionizer.unionize(typeRef.types.map { it.coneType }, attributes, session.typeContext)
+                    // The nullability of a union type is the nullability of its first component.
+                    .applyIf(typeRef.isMarkedNullable) { withNullability(true, session.typeContext) }
+                FirTypeResolutionResult(unionType, null)
             }
             else -> error(typeRef.render())
         }.also {
@@ -718,17 +688,6 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
             isFromLibraryDependency -> moduleData.session
             !expandNonLibraryTypeAlias -> null
             else -> session
-        }
-    }
-
-    private fun ConeKotlinType.errorComponentDiagnosticOrNull(): ConeSimpleDiagnostic? {
-        return when {
-            this is ConeUnionType -> when {
-                !primaryType.isNothing -> ConeTypeUnionizer.NonErrorComponentInNestedUnionTypeDiagnostic
-                else -> null
-            }
-            !isBoundedByRichError(session) -> ConeTypeUnionizer.NonErrorComponentWrongPositionInUnionTypeDiagnostic
-            else -> null
         }
     }
 

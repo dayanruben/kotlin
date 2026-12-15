@@ -2010,6 +2010,18 @@ public class CompiledCommonStubsTestGenerated extends AbstractCompiledCommonStub
         run("onAll.kt");
       }
 
+      @Test
+      @TestMetadata("useSiteTargetWithoutColon.kt")
+      public void testUseSiteTargetWithoutColon() {
+        run("useSiteTargetWithoutColon.kt");
+      }
+
+      @Test
+      @TestMetadata("useSiteTargetWithoutColonAtFileStart.kt")
+      public void testUseSiteTargetWithoutColonAtFileStart() {
+        run("useSiteTargetWithoutColonAtFileStart.kt");
+      }
+
       @Nested
       @TestMetadata("compiler/psi/psi-impl/testData/psi/annotation/targeted/onField")
       @TestDataPath("$PROJECT_ROOT")
@@ -2440,6 +2452,18 @@ public class CompiledCommonStubsTestGenerated extends AbstractCompiledCommonStub
     }
 
     @Test
+    @TestMetadata("contextParametersOnClasses.kt")
+    public void testContextParametersOnClasses() {
+      run("contextParametersOnClasses.kt");
+    }
+
+    @Test
+    @TestMetadata("contextParametersOnClassesRecovery.kt")
+    public void testContextParametersOnClassesRecovery() {
+      run("contextParametersOnClassesRecovery.kt");
+    }
+
+    @Test
     @TestMetadata("contextParametersOnTopLevelCallables.kt")
     public void testContextParametersOnTopLevelCallables() {
       run("contextParametersOnTopLevelCallables.kt");
@@ -2452,12 +2476,6 @@ public class CompiledCommonStubsTestGenerated extends AbstractCompiledCommonStub
     }
 
     @Test
-    @TestMetadata("contextReceiversOnClass.kt")
-    public void testContextReceiversOnClass() {
-      run("contextReceiversOnClass.kt");
-    }
-
-    @Test
     @TestMetadata("contextReceiversOnFunctionType.kt")
     public void testContextReceiversOnFunctionType() {
       run("contextReceiversOnFunctionType.kt");
@@ -2467,6 +2485,12 @@ public class CompiledCommonStubsTestGenerated extends AbstractCompiledCommonStub
     @TestMetadata("contextReceiversOnTopLevelCallables.kt")
     public void testContextReceiversOnTopLevelCallables() {
       run("contextReceiversOnTopLevelCallables.kt");
+    }
+
+    @Test
+    @TestMetadata("contextWithoutParentheses.kt")
+    public void testContextWithoutParentheses() {
+      run("contextWithoutParentheses.kt");
     }
 
     @Test

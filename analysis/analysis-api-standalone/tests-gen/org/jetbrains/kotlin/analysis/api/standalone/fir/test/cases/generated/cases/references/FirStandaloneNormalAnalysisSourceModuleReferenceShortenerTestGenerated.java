@@ -1260,6 +1260,18 @@ public class FirStandaloneNormalAnalysisSourceModuleReferenceShortenerTestGenera
     }
 
     @Test
+    @TestMetadata("nestedClassConflictInStaticNestedClass.kt")
+    public void testNestedClassConflictInStaticNestedClass() {
+      run("nestedClassConflictInStaticNestedClass.kt");
+    }
+
+    @Test
+    @TestMetadata("nestedClassConflictInStaticNestedClass2.kt")
+    public void testNestedClassConflictInStaticNestedClass2() {
+      run("nestedClassConflictInStaticNestedClass2.kt");
+    }
+
+    @Test
     @TestMetadata("nestedClassFromSupertypes1.kt")
     public void testNestedClassFromSupertypes1() {
       run("nestedClassFromSupertypes1.kt");
@@ -1402,18 +1414,6 @@ public class FirStandaloneNormalAnalysisSourceModuleReferenceShortenerTestGenera
       @TestMetadata("constructorParameterVsTopLevelProperty_noConflict.kt")
       public void testConstructorParameterVsTopLevelProperty_noConflict() {
         run("constructorParameterVsTopLevelProperty_noConflict.kt");
-      }
-
-      @Test
-      @TestMetadata("contextReceiver.kt")
-      public void testContextReceiver() {
-        run("contextReceiver.kt");
-      }
-
-      @Test
-      @TestMetadata("contextReceiver_nested.kt")
-      public void testContextReceiver_nested() {
-        run("contextReceiver_nested.kt");
       }
 
       @Test

@@ -46,6 +46,8 @@ kotlin {
     }
 }
 
+registerKotlinSourceForVersionRange(GradlePluginVariant.GRADLE_MIN, GradlePluginVariant.GRADLE_99)
+
 binaryCompatibilityValidator {
     targets.configureEach {
         ignoredPackages.addAll(
@@ -609,6 +611,7 @@ testing {
                 }
                 implementation(intellijPlatformUtil())
                 implementation(libs.junit.jupiter.engine)
+                implementation(devPublish.dependency())
 
                 compileOnly(libs.android.gradle.plugin.gradle)
                 compileOnly(libs.android.gradle.plugin.gradle.api)
@@ -647,17 +650,6 @@ testing {
                             property = "kotlin.native.home",
                         )
                     }
-
-                    // Publish Kotlin build artifacts to <root>/build/repo and pass its path to the test JVM.
-                    // Content is tracked via classpath normalization (jar/metadata hashes, no absolute paths).
-                    // Both dev and CI use the same path — no maven.repo.local involved.
-                    dependsOnKotlinGradlePluginPublishToBuildRepo()
-                    val buildRepoDir = rootProject.isolated.projectDirectory.dir("build/repo")
-                    addClasspathDirectoryProperty(
-                        directory = buildRepoDir,
-                        classpath = project.fileTree(buildRepoDir) { exclude("**/*.md5", "**/*.sha1") },
-                        property = "kotlinBuildRepo",
-                    )
 
                     androidSdkProvisioner {
                         provideToThisTaskAsSystemProperty(ProvisioningType.SDK)
@@ -734,11 +726,13 @@ tasks.check {
 }
 
 // Workaround for KT-75550
-tasks.named("gradle96Jar") {
-    enabled = false
+listOf("gradle99Jar").forEach { jarTaskName ->
+    tasks.named(jarTaskName) {
+        enabled = false
+    }
 }
 
-val gradlePluginVariantForFunctionalTests = GradlePluginVariant.GRADLE_96
+val gradlePluginVariantForFunctionalTests = GradlePluginVariant.GRADLE_99
 
 sourceSets.testFixtures {
     /*
@@ -847,4 +841,10 @@ kotlin.sourceSets.common {
 node {
     version = nodejsVersion
     distBaseUrl.set(null as String?)
+}
+
+dependencies {
+    kotlinGradlePluginAndItsRequired.forEach { projectPath ->
+        devPublication(project(projectPath))
+    }
 }

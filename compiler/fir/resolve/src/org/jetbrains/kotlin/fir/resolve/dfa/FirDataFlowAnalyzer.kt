@@ -247,7 +247,7 @@ abstract class FirDataFlowAnalyzer(
                                     ?.all { it.coneType.isAcceptableForSmartcast() } == true
                                 is ConeFlexibleType -> lowerBound.isAcceptableForSmartcast() && upperBound.isAcceptableForSmartcast()
                                 is ConeIntersectionType -> intersectedTypes.all { it.isAcceptableForSmartcast() }
-                                is ConeUnionType -> primaryType.isAcceptableForSmartcast() && richErrorTypes.all { it.isAcceptableForSmartcast() }
+                                is ConeUnionType -> this.components.all { it.isAcceptableForSmartcast() }
                                 is ConeDefinitelyNotNullType -> original.isAcceptableForSmartcast()
 
                                 is ConeCapturedType -> constructor.supertypes?.all { it.isAcceptableForSmartcast() } == true
@@ -751,7 +751,7 @@ abstract class FirDataFlowAnalyzer(
         val expressionVariable = SyntheticVariable(expression)
 
         if (const.kind == ConstantValueKind.Boolean &&
-            operand.resolvedType.let { it.isBooleanOrNullableBoolean || it is ConeUnionType && it.primaryType.isBooleanOrNullableBoolean }
+            operand.resolvedType.let { it.isBooleanOrNullableBoolean || it is ConeUnionType && it.components.first().isBooleanOrNullableBoolean }
         ) {
             val expected = (const.value as Boolean)
             flow.addImplication((expressionVariable eq isEq) implies (operandVariable eq expected))
@@ -1611,9 +1611,8 @@ abstract class FirDataFlowAnalyzer(
                 // Case 3:
                 //   val b = x?.foo // if `foo` is mutable, then initializer is real, but unstable
                 //   if (b != null) { /* x != null, but re-reading x.foo could produce null */ }
-                val translateAll = LanguageFeature.DfaBooleanVariables.isEnabled()
                 logicSystem.translateVariableFromConditionInStatements(flow, initializerVariable, propertyVariable) {
-                    it.takeIf { translateAll || it.condition.operation == Operation.EqNull || it.condition.operation == Operation.NotEqNull }
+                    it
                 }
             } else {
                 needToAddInitializerStatement = needToAddInitializerStatement ||

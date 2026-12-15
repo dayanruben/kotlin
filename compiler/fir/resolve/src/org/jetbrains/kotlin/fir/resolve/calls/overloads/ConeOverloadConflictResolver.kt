@@ -94,12 +94,10 @@ class ConeOverloadConflictResolver(
 
         // The same logic as at
         val filteredOverrides = filterOverrides(fixedCandidates)
-        // noCompatibilityMode == true in K2 by default
-        val noCompatibilityMode = with(transformerComponents) { disableCompatibilityModeForNewInference() }
         val discriminationFlags = DiscriminationFlags(
-            // (in compatibility mode the next two are already filtered on tower resolver level)
-            lowPrioritySAMs = noCompatibilityMode,
-            adaptationsInPostponedAtoms = noCompatibilityMode,
+            // (they were already filtered on tower resolver level in the old compatibility mode)
+            lowPrioritySAMs = true,
+            adaptationsInPostponedAtoms = true,
             generics = discriminateGenerics,
 
             SAMs = true,
@@ -505,7 +503,6 @@ class ConeOverloadConflictResolver(
             typeParameters = (variable as? FirProperty)?.typeParameters?.map { it.symbol.toLookupTag() }.orEmpty(),
             valueParameterTypes = computeSignatureTypes(call, variable),
             hasExtensionReceiver = variable.receiverParameter != null,
-            contextReceiverCount = 0,
             hasVarargs = false,
             numDefaults = 0,
             isExpect = (variable as? FirProperty)?.isExpect == true,
@@ -520,7 +517,6 @@ class ConeOverloadConflictResolver(
             valueParameterTypes = computeSignatureTypes(call, constructor),
             //constructor.receiverParameter != null,
             hasExtensionReceiver = false,
-            contextReceiverCount = 0,
             hasVarargs = constructor.valueParameters.any { it.isVararg },
             numDefaults = call.numDefaults,
             isExpect = constructor.isExpect,
@@ -534,7 +530,6 @@ class ConeOverloadConflictResolver(
             typeParameters = function.typeParameters.map { it.symbol.toLookupTag() },
             valueParameterTypes = computeSignatureTypes(call, function),
             hasExtensionReceiver = function.receiverParameter != null,
-            contextReceiverCount = 0,
             hasVarargs = function.valueParameters.any { it.isVararg },
             numDefaults = call.numDefaults,
             isExpect = function.isExpect,
@@ -548,7 +543,6 @@ class ConeOverloadConflictResolver(
             typeParameters = emptyList(),
             valueParameterTypes = emptyList<TypeWithConversion>(),
             hasExtensionReceiver = false,
-            contextReceiverCount = 0,
             hasVarargs = false,
             numDefaults = 0,
             isExpect = false,
@@ -639,7 +633,6 @@ class ConeOverloadConflictResolver(
             (klass as? FirTypeParameterRefsOwner)?.typeParameters?.map { it.symbol.toLookupTag() }.orEmpty(),
             emptyList(),
             hasExtensionReceiver = false,
-            0,
             hasVarargs = false,
             numDefaults = 0,
             isExpect = (klass as? FirRegularClass)?.isExpect == true,

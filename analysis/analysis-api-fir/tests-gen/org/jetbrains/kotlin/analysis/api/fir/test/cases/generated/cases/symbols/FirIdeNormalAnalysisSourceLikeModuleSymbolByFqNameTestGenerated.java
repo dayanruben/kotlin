@@ -75,6 +75,18 @@ public class FirIdeNormalAnalysisSourceLikeModuleSymbolByFqNameTestGenerated ext
   }
 
   @Test
+  @TestMetadata("classWithOmittedVarargAnnotationArgumentsFromCommonBinary.kt")
+  public void testClassWithOmittedVarargAnnotationArgumentsFromCommonBinary() {
+    run("classWithOmittedVarargAnnotationArgumentsFromCommonBinary.kt");
+  }
+
+  @Test
+  @TestMetadata("classWithOmittedVarargAnnotationArgumentsFromLibrary.kt")
+  public void testClassWithOmittedVarargAnnotationArgumentsFromLibrary() {
+    run("classWithOmittedVarargAnnotationArgumentsFromLibrary.kt");
+  }
+
+  @Test
   @TestMetadata("constInAnnotationFromLibrary.kt")
   public void testConstInAnnotationFromLibrary() {
     run("constInAnnotationFromLibrary.kt");
@@ -261,6 +273,18 @@ public class FirIdeNormalAnalysisSourceLikeModuleSymbolByFqNameTestGenerated ext
   }
 
   @Test
+  @TestMetadata("nonError.kt")
+  public void testNonError() {
+    run("nonError.kt");
+  }
+
+  @Test
+  @TestMetadata("nonErrorJs.kt")
+  public void testNonErrorJs() {
+    run("nonErrorJs.kt");
+  }
+
+  @Test
   @TestMetadata("nothing.kt")
   public void testNothing() {
     run("nothing.kt");
@@ -300,6 +324,18 @@ public class FirIdeNormalAnalysisSourceLikeModuleSymbolByFqNameTestGenerated ext
   @TestMetadata("propertyFromAnnotationWithDefaultValueJs.kt")
   public void testPropertyFromAnnotationWithDefaultValueJs() {
     run("propertyFromAnnotationWithDefaultValueJs.kt");
+  }
+
+  @Test
+  @TestMetadata("propertyFromAnnotationWithOmittedVarargInDefaultValue.kt")
+  public void testPropertyFromAnnotationWithOmittedVarargInDefaultValue() {
+    run("propertyFromAnnotationWithOmittedVarargInDefaultValue.kt");
+  }
+
+  @Test
+  @TestMetadata("propertyFromAnnotationWithOmittedVarargInDefaultValueFromLibrary.kt")
+  public void testPropertyFromAnnotationWithOmittedVarargInDefaultValueFromLibrary() {
+    run("propertyFromAnnotationWithOmittedVarargInDefaultValueFromLibrary.kt");
   }
 
   @Test

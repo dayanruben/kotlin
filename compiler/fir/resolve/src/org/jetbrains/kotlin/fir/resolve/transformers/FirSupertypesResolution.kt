@@ -35,6 +35,7 @@ import org.jetbrains.kotlin.fir.scopes.impl.FirMemberTypeParameterScope
 import org.jetbrains.kotlin.fir.scopes.impl.isCompilerGeneratedCompanion
 import org.jetbrains.kotlin.fir.scopes.impl.nestedClassifierScope
 import org.jetbrains.kotlin.fir.scopes.impl.wrapNestedClassifierScopeWithSubstitutionForSuperType
+import org.jetbrains.kotlin.fir.scopes.impl.wrapNestedClassifierScopeWithoutSubstitution
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReplSnippetSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeAliasSymbol
@@ -46,6 +47,7 @@ import org.jetbrains.kotlin.fir.visitors.FirDefaultVisitor
 import org.jetbrains.kotlin.fir.visitors.transformSingle
 import org.jetbrains.kotlin.util.PrivateForInline
 import org.jetbrains.kotlin.utils.addIfNotNull
+import org.jetbrains.kotlin.utils.addToStdlib.applyIf
 import org.jetbrains.kotlin.utils.exceptions.requireWithAttachment
 
 class FirSupertypeResolverProcessor(session: FirSession, scopeSession: ScopeSession) : FirTransformerBasedResolveProcessor(
@@ -71,7 +73,7 @@ class FirSupertypeResolverTransformer(
         checkSessionConsistency(file)
         return withFileAnalysisExceptionWrapping(file) {
             file.accept(supertypeResolverVisitor, null)
-            supertypeComputationSession.breakLoops(session, supertypeResolverVisitor.localClassesNavigationInfo, supertypeResolverVisitor)
+            supertypeComputationSession.breakLoops(session, supertypeResolverVisitor.localClassesNavigationInfo)
             file.transform(applySupertypesTransformer, null)
         }
     }
@@ -96,7 +98,7 @@ fun <F : FirClassLikeDeclaration> F.runSupertypeResolvePhaseForLocalClass(
     )
 
     this.accept(supertypeResolverVisitor, null)
-    supertypeComputationSession.breakLoops(session, localClassesNavigationInfo, supertypeResolverVisitor)
+    supertypeComputationSession.breakLoops(session, localClassesNavigationInfo)
 
     val applySupertypesTransformer = FirApplySupertypesTransformer(supertypeComputationSession, session, scopeSession)
     return this.transform<F, Nothing?>(applySupertypesTransformer, null)
@@ -189,11 +191,26 @@ private fun createOtherScopesForNestedClassesOrCompanion(
     scopeSession: ScopeSession,
     supertypeSupplier: SupertypeSupplier,
     withCompanionScopes: Boolean,
-): Collection<FirScope> =
-    mutableListOf<FirScope>().apply {
+    forStaticNestedClass: Boolean,
+    forNestedTypeAlias: Boolean,
+): Collection<FirScope> {
+    // We keep the substitution when the owner is an object: a supertype `Inner()` of a static nested class
+    // of `object O : A<String>()` gets `O` as its outer receiver, so its outer arguments are known (`A<String>`).
+    // BODY_RESOLVE does the same (see BodyResolveContext, `isSingleton`), but the TYPES phase doesn't yet
+    // (see FirTypeResolveTransformer.withClassScopes), so type references in the same position are reported, see KT-92505.
+    val wrapWithoutSubstitution = forStaticNestedClass &&
+            klass.classKind != OBJECT &&
+            session.languageVersionSettings.supportsFeature(ImprovedTypeParameterCapturing)
+    // The expansion of a nested type alias sees the classifiers inherited from the supertypes of its owner with their
+    // substitution: `typealias TA = Inner` in `class C : A<String>()` expands to `A<String>.Inner`.
+    // A type parameter of the owner that the substitution brings in (`class D<R> : A<R>()`) is captured by the expansion,
+    // which FirAnyTypeAliasChecker reports as TYPEALIAS_EXPANSION_CAPTURES_OUTER_TYPE_PARAMETERS.
+    // The type parameters of the owner aren't in scope, and its own nested classifiers are still seen without substitution.
+    val wrapSuperTypesWithoutSubstitution = wrapWithoutSubstitution && !forNestedTypeAlias
+    return mutableListOf<FirScope>().apply {
         // Note: from higher priority to lower priority
         // See also: BodyResolveContext.withScopesForClass
-        addIfNotNull(session.nestedClassifierScope(klass))
+        addIfNotNull(session.nestedClassifierScope(klass)?.applyIf(wrapWithoutSubstitution) { wrapNestedClassifierScopeWithoutSubstitution() })
         if (withCompanionScopes) {
             val companionObjects = klass.declarations.filterIsInstance<FirRegularClass>().filter { it.isCompanion }
             for (companionObject in companionObjects) {
@@ -205,13 +222,18 @@ private fun createOtherScopesForNestedClassesOrCompanion(
             lookupInterfaces = false, deep = true, substituteTypes = true, useSiteSession = session,
             supertypeSupplier = supertypeSupplier
         ).mapNotNullTo(this) {
-            it.lookupTag.getNestedClassifierScope(session, scopeSession)
-                ?.wrapNestedClassifierScopeWithSubstitutionForSuperType(it, session)
+            val superTypeNestedClassifierScope = it.lookupTag.getNestedClassifierScope(session, scopeSession)
+            if (wrapSuperTypesWithoutSubstitution) {
+                superTypeNestedClassifierScope?.wrapNestedClassifierScopeWithoutSubstitution()
+            } else {
+                superTypeNestedClassifierScope?.wrapNestedClassifierScopeWithSubstitutionForSuperType(it, session)
+            }
         }
         // The type parameters scope has already been
         // added by this time;
         // See: prepareScopes()
     }
+}
 
 open class FirSupertypeResolverVisitor(
     private val session: FirSession,
@@ -295,37 +317,29 @@ open class FirSupertypeResolverVisitor(
         }
 
         supertypeComputationSession.startComputingSupertypes(classLikeDeclaration)
-
-        val resolvedTypesRefs = useSpecificTypeResolverOn(classLikeDeclaration, expandUnionComponents = false, resolveSuperTypeRefs)
-
-        supertypeComputationSession.storeSupertypes(classLikeDeclaration, resolvedTypesRefs)
-        return resolvedTypesRefs
-    }
-
-    @OptIn(PrivateForInline::class)
-    internal fun <T> useSpecificTypeResolverOn(
-        classLikeDeclaration: FirClassLikeDeclaration,
-        expandUnionComponents: Boolean,
-        resolveSuperTypeRefs: (FirSpecificTypeResolverTransformer, TypeResolutionConfiguration) -> T,
-    ): T {
         val scopes = scopeProvider.prepareOuterScopes(classLikeDeclaration, forStaticNestedClass = false)
 
         // Only the components of unions are expanded, as the session may not know the expansions of other type aliases yet
         val transformer = FirSpecificTypeResolverTransformer(
             session,
             supertypeSupplier = supertypeComputationSession.supertypesSupplier,
+            // They will be unwrapped later during this phase.
             expandTypeAliases = false,
-            expandUnionComponents = expandUnionComponents,
         )
 
         val newUseSiteFile =
-            if (classLikeDeclaration.isLocal) useSiteFile
+            if (classLikeDeclaration.isLocal) @OptIn(PrivateForInline::class) useSiteFile
             else session.firProvider.getFirClassifierContainerFileIfAny(classLikeDeclaration.symbol)
 
-        return resolveSuperTypeRefs(
-            transformer,
-            TypeResolutionConfiguration(scopes, classDeclarationsStack, newUseSiteFile),
-        )
+        @OptIn(PrivateForInline::class)
+        val resolvedTypesRefs =
+            resolveSuperTypeRefs(
+                transformer,
+                TypeResolutionConfiguration(scopes, classDeclarationsStack, newUseSiteFile),
+            )
+
+        supertypeComputationSession.storeSupertypes(classLikeDeclaration, resolvedTypesRefs)
+        return resolvedTypesRefs
     }
 
     private fun visitDeclarationContent(declaration: FirDeclaration, data: Any?) {
@@ -609,8 +623,13 @@ internal abstract class FirSupertypeScopeProvider(
             }
             classId.isNestedClass -> {
                 val outerClassFir = classModuleSession.firProvider.getContainingClass(classLikeDeclaration.symbol)?.fir as? FirRegularClass
+                    ?: return persistentListOf()
                 val isStatic = !classLikeDeclaration.isInner
-                prepareScopeForNestedClasses(outerClassFir ?: return persistentListOf(), isStatic || forStaticNestedClass)
+                if (classLikeDeclaration is FirTypeAlias && isStatic && !forStaticNestedClass) {
+                    prepareScopeForNestedTypeAliases(outerClassFir)
+                } else {
+                    prepareScopeForNestedClasses(outerClassFir, isStatic || forStaticNestedClass)
+                }
             }
             replSnippet(classLikeDeclaration) != null -> prepareReplScopes(replSnippet(classLikeDeclaration)!!)
             else -> getFirClassifierContainerFileIfAny(classLikeDeclaration.symbol)?.let(::prepareFileScopes) ?: persistentListOf()
@@ -655,6 +674,16 @@ internal abstract class FirSupertypeScopeProvider(
         }
     }
 
+    /**
+     * Like [prepareScopeForNestedClasses] with `forStaticNestedClass = true`, but the classifiers inherited from the supertypes
+     * of [klass] keep their substitution, see [createOtherScopesForNestedClassesOrCompanion].
+     */
+    private fun prepareScopeForNestedTypeAliases(klass: FirClass): ScopePersistentList {
+        return supertypeComputationSession.getOrPutScopeForNestedTypeAliases(klass) {
+            calculateScopes(klass, withCompanionScopes = true, forStaticNestedClass = true, forNestedTypeAlias = true)
+        }
+    }
+
     private fun prepareFileScopes(file: FirFile): ScopePersistentList {
         return supertypeComputationSession.getOrPutFileScope(file) {
             createImportingScopes(file, session, scopeSession).asReversed().toPersistentList()
@@ -665,6 +694,7 @@ internal abstract class FirSupertypeScopeProvider(
         outerClass: FirClass,
         withCompanionScopes: Boolean,
         forStaticNestedClass: Boolean,
+        forNestedTypeAlias: Boolean = false,
     ): PersistentList<FirScope> {
         resolveAllSupertypesForOuterClass(outerClass)
         return prepareOuterScopes(outerClass, forStaticNestedClass).pushingAll(
@@ -674,6 +704,8 @@ internal abstract class FirSupertypeScopeProvider(
                 scopeSession = scopeSession,
                 supertypeSupplier = supertypeSupplier,
                 withCompanionScopes = withCompanionScopes,
+                forStaticNestedClass = forStaticNestedClass,
+                forNestedTypeAlias = forNestedTypeAlias,
             )
         )
     }
@@ -695,6 +727,7 @@ open class SupertypeComputationSession {
     private val fileScopesMap = hashMapOf<FirFile, ScopePersistentList>()
     private val scopesForNestedClassesMap = hashMapOf<FirClass, ScopePersistentList>()
     private val scopesForStaticNestedClassesMap = hashMapOf<FirClass, ScopePersistentList>()
+    private val scopesForNestedTypeAliasesMap = hashMapOf<FirClass, ScopePersistentList>()
     private val scopesForCompanionMap = hashMapOf<FirClass, ScopePersistentList>()
     private val supertypeStatusMap = linkedMapOf<FirClassLikeDeclaration, SupertypeComputationStatus>()
 
@@ -728,6 +761,9 @@ open class SupertypeComputationSession {
     fun getOrPutScopeForStaticNestedClasses(klass: FirClass, scope: () -> ScopePersistentList): ScopePersistentList =
         scopesForStaticNestedClassesMap.getOrPut(klass) { scope() }
 
+    fun getOrPutScopeForNestedTypeAliases(klass: FirClass, scope: () -> ScopePersistentList): ScopePersistentList =
+        scopesForNestedTypeAliasesMap.getOrPut(klass) { scope() }
+
     fun getOrPutScopeForCompanion(klass: FirClass, scope: () -> ScopePersistentList): ScopePersistentList =
         scopesForCompanionMap.getOrPut(klass) { scope() }
 
@@ -753,7 +789,7 @@ open class SupertypeComputationSession {
     /**
      * @param supertypeRefs a collection where at least one element is [FirErrorTypeRef] for looped references
      */
-    protected open fun updateSuperType(classLikeDeclaration: FirClassLikeDeclaration, supertypeRefs: List<FirResolvedTypeRef>) {
+    protected open fun reportLoopErrorRefs(classLikeDeclaration: FirClassLikeDeclaration, supertypeRefs: List<FirResolvedTypeRef>) {
         supertypeStatusMap[classLikeDeclaration] = SupertypeComputationStatus.Computed(supertypeRefs)
     }
 
@@ -803,7 +839,6 @@ open class SupertypeComputationSession {
         looped: MutableSet<FirClassLikeDeclaration>, // always empty for LL FIR
         pathOrderedSet: LinkedHashSet<FirClassLikeDeclaration>,
         localClassesNavigationInfo: LocalClassesNavigationInfo?,
-        supertypeResolver: FirSupertypeResolverVisitor,
     ) {
         require(pathOrderedSet.isEmpty()) { "Path ordered set should be empty before starting" }
 
@@ -873,9 +908,9 @@ open class SupertypeComputationSession {
             }
 
             val isSubtypingInvolved = wasSubtypingInvolved || isSubtypingCurrentlyInvolved
-            var superTypeNeedsUpdate = false
+            var isErrorInSupertypesFound = false
             val resultSupertypeRefs = mutableListOf<FirResolvedTypeRef>()
-            for ((index, supertypeRef = value) in supertypeRefs.withIndex()) {
+            for (supertypeRef in supertypeRefs) {
                 if (isTypeAlias) {
                     // For case like typealias S = @S SomeAnnotation
                     for (annotation in supertypeRef.annotations) {
@@ -922,44 +957,21 @@ open class SupertypeComputationSession {
 
                 resultSupertypeRefs.add(
                     if (classLikeDeclaration in looped && supertypeRef !is FirImplicitBuiltinTypeRef) {
-                        superTypeNeedsUpdate = true
+                        isErrorInSupertypesFound = true
                         createErrorTypeRef(
                             supertypeRef.source,
                             // A loop may have been caused by the outer declaration, not necessarily `supertypeRef`
                             "Loop in supertypes involving ${classLikeDeclaration.symbol.classId}",
                             if (isTypeAlias) DiagnosticKind.RecursiveTypealiasExpansion else DiagnosticKind.LoopInSupertype
                         )
-                    } else if (supertypeRef.coneType.contains { it is ConeUnionType }) {
-                        // During the first resolution round, referenced type aliases might not have been resolved yet,
-                        // so unions like `A | B` were optimistically resolved as `Nothing | A | B`.
-                        // Now, `A` is expandable, and we know if it's actually bounded by `RichError` so we can rerun type resolution.
-                        val originalTypeRef = when (classLikeDeclaration) {
-                            is FirTypeAlias -> classLikeDeclaration.expandedTypeRef
-                            is FirClass -> classLikeDeclaration.superTypeRefs[index]
-                        }
-                        if (originalTypeRef !is FirResolvedTypeRef) {
-                            superTypeNeedsUpdate = true
-                            supertypeResolver.useSpecificTypeResolverOn(
-                                classLikeDeclaration,
-                                expandUnionComponents = true
-                            ) { transformer, configuration ->
-                                // The first round resolved nested type refs like the arguments in `List<String | TA>` in place, and other
-                                // nodes may share them, like explicit constructor calls, so they are re-resolved in place
-                                originalTypeRef.transformChildren(FirReResolveTypeRefsTransformer(transformer), configuration)
-                                transformer.transformTypeRef(originalTypeRef, configuration)
-                            }
-                        } else {
-                            supertypeRef
-                        }
-
                     } else {
                         supertypeRef
                     }
                 )
             }
 
-            if (superTypeNeedsUpdate) {
-                updateSuperType(classLikeDeclaration, resultSupertypeRefs)
+            if (isErrorInSupertypesFound) {
+                reportLoopErrorRefs(classLikeDeclaration, resultSupertypeRefs)
             }
 
             pathOrderedSet.remove(classLikeDeclaration)
@@ -969,11 +981,7 @@ open class SupertypeComputationSession {
         require(pathOrderedSet.isEmpty()) { "Path ordered set should be empty after finishing" }
     }
 
-    fun breakLoops(
-        session: FirSession,
-        localClassesNavigationInfo: LocalClassesNavigationInfo?,
-        supertypeResolverVisitor: FirSupertypeResolverVisitor
-    ) {
+    fun breakLoops(session: FirSession, localClassesNavigationInfo: LocalClassesNavigationInfo?) {
         val visitedClassLikeDecls = mutableSetOf<FirClassLikeDeclaration>()
         val loopedClassLikeDecls = mutableSetOf<FirClassLikeDeclaration>()
         val pathOrderedSet = LinkedHashSet<FirClassLikeDeclaration>()
@@ -986,7 +994,6 @@ open class SupertypeComputationSession {
                 looped = loopedClassLikeDecls,
                 pathOrderedSet = pathOrderedSet,
                 localClassesNavigationInfo = localClassesNavigationInfo,
-                supertypeResolver = supertypeResolverVisitor,
             )
         }
 
@@ -1049,6 +1056,11 @@ fun SupertypeComputationSession?.getOrPutScopeForStaticNestedClasses(
     klass: FirClass,
     scope: () -> ScopePersistentList,
 ): ScopePersistentList = this?.getOrPutScopeForStaticNestedClasses(klass, scope) ?: scope()
+
+fun SupertypeComputationSession?.getOrPutScopeForNestedTypeAliases(
+    klass: FirClass,
+    scope: () -> ScopePersistentList,
+): ScopePersistentList = this?.getOrPutScopeForNestedTypeAliases(klass, scope) ?: scope()
 
 fun SupertypeComputationSession?.getOrPutScopeForCompanion(
     klass: FirClass,

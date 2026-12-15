@@ -15,6 +15,8 @@ import org.jetbrains.kotlin.fir.declarations.FirValueParameter
 import org.jetbrains.kotlin.fir.diagnostics.ConeDiagnostic
 import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
 import org.jetbrains.kotlin.fir.diagnostics.ConeUnexpectedTypeArgumentsError
+import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
+import org.jetbrains.kotlin.fir.expressions.FirErrorAnnotationCall
 import org.jetbrains.kotlin.fir.expressions.FirStatement
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.resolve.*
@@ -37,7 +39,6 @@ class FirSpecificTypeResolverTransformer(
     private val resolveDeprecations: Boolean = true,
     private val supertypeSupplier: SupertypeSupplier = SupertypeSupplier.Default,
     private val expandTypeAliases: Boolean,
-    private val expandUnionComponents: Boolean = expandTypeAliases,
 ) : FirAbstractTreeTransformer<TypeResolutionConfiguration>(phase = FirResolvePhase.SUPER_TYPES) {
     private val typeResolver get() = session.typeResolver
 
@@ -69,30 +70,22 @@ class FirSpecificTypeResolverTransformer(
         }
     }
 
-    @OptIn(PrivateForInline::class)
     override fun transformTypeRef(typeRef: FirTypeRef, data: TypeResolutionConfiguration): FirResolvedTypeRef {
         withBareTypes(allowed = false) {
             typeRef.transformChildren(this, data)
         }
-        (val resolvedType = type, val diagnostic, val resolvedSymbolOrigin) = resolveType(
-            typeRef = typeRef,
-            configuration = data,
-            expandTypeAliases = expandTypeAliases,
-            expandUnionComponents = expandUnionComponents,
-        )
+        val (resolvedType = type, diagnostic, resolvedSymbolOrigin) = resolveType(typeRef, data)
 
         return transformType(typeRef, resolvedType, diagnostic, data, resolvedSymbolOrigin)
     }
 
-    @OptIn(PrivateForInline::class)
     override fun transformFunctionTypeRef(
         functionTypeRef: FirFunctionTypeRef,
         data: TypeResolutionConfiguration
     ): FirResolvedTypeRef {
         functionTypeRef.transformChildren(this, data)
-        val resolvedTypeWithDiagnostic = resolveType(functionTypeRef, data)
-        val resolvedType = resolvedTypeWithDiagnostic.type.takeIfAcceptable()
-        val diagnostic = resolvedTypeWithDiagnostic.diagnostic
+        val (type, diagnostic) = resolveType(functionTypeRef, data)
+        val resolvedType = type.takeIfAcceptable()
         return if (resolvedType != null && resolvedType !is ConeErrorType && diagnostic == null) {
             buildResolvedTypeRef {
                 source = functionTypeRef.source
@@ -113,12 +106,9 @@ class FirSpecificTypeResolverTransformer(
         }
     }
 
-    @OptIn(PrivateForInline::class)
-    private fun FirSpecificTypeResolverTransformer.resolveType(
+    private fun resolveType(
         typeRef: FirTypeRef,
         configuration: TypeResolutionConfiguration,
-        expandTypeAliases: Boolean = true,
-        expandUnionComponents: Boolean = expandTypeAliases,
     ): FirTypeResolutionResult {
         return typeResolver.resolveType(
             typeRef,
@@ -128,7 +118,6 @@ class FirSpecificTypeResolverTransformer(
             resolveDeprecations,
             supertypeSupplier,
             expandTypeAliases,
-            expandUnionComponents,
         )
     }
 
@@ -265,7 +254,7 @@ class FirSpecificTypeResolverTransformer(
                 source = typeRef.source
             }
 
-            (val resolvedType = type, val diagnostic) = withBareTypes { resolveType(typeRefToTry, data) }
+            val (resolvedType = type, diagnostic) = withBareTypes { resolveType(typeRefToTry, data) }
             if (resolvedType is ConeErrorType || diagnostic != null) continue
 
             return buildResolvedTypeRef {
@@ -324,6 +313,22 @@ class FirSpecificTypeResolverTransformer(
             )
         )
     }
+
+    /**
+     * Leaves the arguments and the callee of an annotation call to ANNOTATION_ARGUMENTS, which replaces them, as
+     * [FirTypeResolveTransformer] does for declaration annotations. In the Analysis API, writing them back here could undo that
+     * replacement.
+     */
+    override fun transformAnnotationCall(annotationCall: FirAnnotationCall, data: TypeResolutionConfiguration): FirStatement {
+        annotationCall.transformAnnotationTypeRef(this, data)
+        annotationCall.transformTypeArguments(this, data)
+        return annotationCall
+    }
+
+    override fun transformErrorAnnotationCall(
+        errorAnnotationCall: FirErrorAnnotationCall,
+        data: TypeResolutionConfiguration,
+    ): FirStatement = transformAnnotationCall(errorAnnotationCall, data)
 
     override fun transformImplicitTypeRef(implicitTypeRef: FirImplicitTypeRef, data: TypeResolutionConfiguration): FirTypeRef {
         return implicitTypeRef

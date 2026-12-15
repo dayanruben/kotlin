@@ -91,9 +91,10 @@ abstract class AbstractFirSpecificAnnotationResolveTransformer(
 
         if (namedArgument != null) return [namedArgument]
 
-        // We rely here on the fact that currently vararg compiler-required parameters are always the only ones
+        // We rely here on the fact that currently vararg compiler-required parameters are always the only ones,
+        // so, as in the full argument mapping, the parameter gets the positional arguments before the first named one
         if (parameter.kind.isVararg) {
-            return arguments
+            return arguments.takeWhile { it !is FirNamedArgumentExpression }
         }
 
         return parameter.position?.let(arguments::getOrNull)?.takeIf { it !is FirNamedArgumentExpression }.let(::listOfNotNull)
@@ -399,9 +400,6 @@ abstract class AbstractFirSpecificAnnotationResolveTransformer(
             }
 
             transformChildren(klass) {
-                if (klass is FirRegularClass) {
-                    klass.transformContextParameters(this, null)
-                }
                 transformChildren()
             }
 
@@ -706,7 +704,7 @@ abstract class AbstractFirSpecificAnnotationResolveTransformer(
         }
     }
 
-    // TODO: KT-91908 use the shared raw type ref copier `copyWithUnresolvedTypeRefs`
+    // TODO: KT-91908 also copy function, union and intersection type refs
     private fun createDeepCopyOfTypeRef(original: FirUserTypeRef): FirUserTypeRef = buildUserTypeRef {
         source = original.source
         isMarkedNullable = original.isMarkedNullable

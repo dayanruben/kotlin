@@ -31,7 +31,6 @@ import org.jetbrains.kotlin.fir.resolve.typeResolver
 import org.jetbrains.kotlin.fir.resolve.diagnostics.ConeAmbiguouslyResolvedAnnotationFromPlugin
 import org.jetbrains.kotlin.fir.resolve.diagnostics.ConeCyclicTypeBound
 import org.jetbrains.kotlin.fir.resolve.lookupSuperTypes
-import org.jetbrains.kotlin.fir.resolve.symbol
 import org.jetbrains.kotlin.fir.resolve.typeParameterSymbol
 import org.jetbrains.kotlin.fir.scopes.FirScope
 import org.jetbrains.kotlin.fir.scopes.createImportingScopes
@@ -39,13 +38,13 @@ import org.jetbrains.kotlin.fir.scopes.getNestedClassifierScope
 import org.jetbrains.kotlin.fir.scopes.impl.FirMemberTypeParameterScope
 import org.jetbrains.kotlin.fir.scopes.impl.nestedClassifierScope
 import org.jetbrains.kotlin.fir.scopes.impl.wrapNestedClassifierScopeWithSubstitutionForSuperType
+import org.jetbrains.kotlin.fir.scopes.impl.wrapNestedClassifierScopeWithoutSubstitution
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.types.*
 import org.jetbrains.kotlin.fir.types.builder.buildErrorTypeRef
 import org.jetbrains.kotlin.fir.visitors.transformSingle
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.util.PrivateForInline
-import org.jetbrains.kotlin.utils.DFS
 import org.jetbrains.kotlin.utils.addToStdlib.shouldNotBeCalled
 
 class FirTypeResolveProcessor(
@@ -61,7 +60,6 @@ fun <F : FirClassLikeDeclaration> F.runTypeResolvePhaseForLocalClass(
     currentScopeList: List<FirScope>,
     useSiteFile: FirFile,
     containingDeclarations: List<FirDeclaration>,
-    lastCompanionBlockOwner: FirClass?,
 ): F {
     val transformer = FirTypeResolveTransformer(
         session,
@@ -69,7 +67,6 @@ fun <F : FirClassLikeDeclaration> F.runTypeResolvePhaseForLocalClass(
         currentScopeList,
         initialCurrentFile = useSiteFile,
         classDeclarationsStack = containingDeclarations.filterIsInstanceTo(ArrayDeque()),
-        lastCompanionBlockOwner = lastCompanionBlockOwner,
     )
 
     return this.transform(transformer, null)
@@ -82,7 +79,6 @@ open class FirTypeResolveTransformer(
     initialScopes: List<FirScope> = emptyList(),
     initialCurrentFile: FirFile? = null,
     @property:PrivateForInline val classDeclarationsStack: ArrayDeque<FirClass> = ArrayDeque(),
-    private var lastCompanionBlockOwner: FirClass? = null,
 ) : FirAbstractTreeTransformer<Any?>(FirResolvePhase.TYPES) {
     /**
      * All current scopes sorted from outermost to innermost.
@@ -102,16 +98,10 @@ open class FirTypeResolveTransformer(
     @set:PrivateForInline
     var staticScopesBefore: PersistentList<FirScope>? = null
 
-    private inline fun <T> withCompanionBlockIf(value: Boolean, crossinline action: () -> T): T {
+    private inline fun <T> withStaticScopes(value: Boolean, crossinline action: () -> T): T {
         return withScopeCleanup {
             if (value) scopes = staticScopes
-            val oldLastCompanionBlockOwner = lastCompanionBlockOwner
-            try {
-                if (value) lastCompanionBlockOwner = classDeclarationsStack.last()
-                action()
-            } finally {
-                lastCompanionBlockOwner = oldLastCompanionBlockOwner
-            }
+            action()
         }
     }
 
@@ -170,8 +160,9 @@ open class FirTypeResolveTransformer(
                 this.scopes = staticScopes
             }
             addTypeParametersScope(firClass)
-
-            resolveTypeParameterBounds(firClass)
+            firClass.typeParameters.forEach {
+                it.accept(this, data)
+            }
             unboundCyclesInTypeParametersSupertypes(firClass)
         }
     }
@@ -242,10 +233,10 @@ open class FirTypeResolveTransformer(
     }
 
     override fun transformProperty(property: FirProperty, data: Any?): FirProperty = whileAnalysing(session, property) {
-        withCompanionBlockIf(property.isCompanionBlockMember) {
+        withStaticScopes(property.isCompanionBlockMember) {
             addTypeParametersScope(property)
-            resolveTypeParameterBounds(property)
             property
+                .transformTypeParameters(this, data)
                 .transformReturnTypeRef(this, data)
                 .transformReceiverParameter(this, data)
                 .transformContextParameters(this, data)
@@ -309,12 +300,11 @@ open class FirTypeResolveTransformer(
         namedFunction: FirNamedFunction,
         data: Any?,
     ): FirNamedFunction = whileAnalysing(session, namedFunction) {
-        withCompanionBlockIf(namedFunction.isCompanionBlockMember) {
+        withStaticScopes(namedFunction.isCompanionBlockMember) {
             addTypeParametersScope(namedFunction)
 
-            resolveTypeParameterBounds(namedFunction)
-
             namedFunction
+                .transformTypeParameters(this, data)
                 .transformReturnTypeRef(this, data)
                 .transformReceiverParameter(this, data)
                 .transformContextParameters(this, data)
@@ -334,41 +324,6 @@ open class FirTypeResolveTransformer(
             }
 
             namedFunction
-        }
-    }
-
-    private fun <T> resolveTypeParameterBounds(declaration: T) where T : FirTypeParameterRefsOwner, T : FirDeclaration {
-        if (declaration.typeParameters.isEmpty()) return
-
-        // Type parameter bounds can contain union types which can depend on other type parameters.
-        // When resolving these union types, we have to inspect the dependency's bounds which might not be resolved yet.
-        // Example: T : List<F | Foo>, F : Value
-        // As a solution, we resolve the bounds once where we can encounter unresolved bounds in the "bounded by error type" check.
-        // Then we sort the type parameters topologically (reversed) and resolve them again. This time, unresolved bounds can only be
-        // encountered in illegal loops like `T : T | RichError`.
-
-        declaration.transformTypeParameters(this, null)
-
-        val sorted = DFS.topologicalOrder(
-            declaration.typeParameters.filterIsInstance<FirTypeParameter>()
-        ) { typeParameter ->
-            buildList {
-                typeParameter.bounds.forEach { bound ->
-                    bound.coneType.forEachType { type ->
-                        if (type is ConeTypeParameterType) {
-                            val symbol = type.lookupTag.symbol
-                            if (symbol.containingDeclarationSymbol == declaration.symbol) {
-                                add(symbol.fir)
-                            }
-                        }
-                    }
-                }
-            }
-        }.asReversed()
-
-        for (typeParameter in sorted) {
-            typeParameter.transformBounds(FirUnresolveTypeRefsTransformer, null)
-            typeParameter.transformBounds(this, null)
         }
     }
 
@@ -398,10 +353,7 @@ open class FirTypeResolveTransformer(
         fun ConeKotlinType.nextTypeParameters(): List<FirTypeParameter> = when (this) {
             is ConeTypeParameterType -> [lookupTag.typeParameterSymbol.fir]
             is ConeDefinitelyNotNullType -> original.nextTypeParameters()
-            is ConeUnionType -> buildList {
-                addAll(primaryType.nextTypeParameters())
-                richErrorTypes.flatMapTo(this) { it.nextTypeParameters() }
-            }
+            is ConeUnionType -> components.flatMap { it.nextTypeParameters() }
             is ConeFlexibleType, is ConeCapturedType, is ConeIntersectionType, is ConeClassLikeType,
             is ConeIntegerLiteralType, is ConeStubType, is ConeTypeVariableType,
                 -> emptyList()
@@ -426,8 +378,7 @@ open class FirTypeResolveTransformer(
             TypeResolutionConfiguration(
                 scopes.asReversed(),
                 classDeclarationsStack,
-                currentFile,
-                lastCompanionBlockOwner = lastCompanionBlockOwner
+                currentFile
             )
         )
     }
@@ -439,8 +390,7 @@ open class FirTypeResolveTransformer(
             val configuration = TypeResolutionConfiguration(
                 scopes.asReversed(),
                 classDeclarationsStack,
-                currentFile,
-                lastCompanionBlockOwner = lastCompanionBlockOwner
+                currentFile
             )
             session.typeResolver.resolveEqualityBoundTypeOrNull(getClassLhs, configuration)
         }
@@ -608,11 +558,15 @@ open class FirTypeResolveTransformer(
         ).asReversed()
 
         val scopesToAdd = mutableListOf<FirScope>()
+        // Only needed with ImprovedTypeParameterCapturing, otherwise static scopes are computed by addScopes
+        // TODO(KT-92505) Unlike SUPER_TYPES (see createOtherScopesForNestedClassesOrCompanion) and BODY_RESOLVE,
+        //  objects aren't treated specially here
+        val staticScopesToAdd = if (LanguageFeature.ImprovedTypeParameterCapturing.isEnabled()) mutableListOf<FirScope>() else null
 
         for (superType in superTypes) {
             superType.lookupTag.getNestedClassifierScope(session, scopeSession)?.let { nestedClassifierScope ->
-                val scope = nestedClassifierScope.wrapNestedClassifierScopeWithSubstitutionForSuperType(superType, session)
-                scopesToAdd.add(scope)
+                scopesToAdd.add(nestedClassifierScope.wrapNestedClassifierScopeWithSubstitutionForSuperType(superType, session))
+                staticScopesToAdd?.add(nestedClassifierScope.wrapNestedClassifierScopeWithoutSubstitution())
             }
         }
 
@@ -623,15 +577,38 @@ open class FirTypeResolveTransformer(
             // companion.
             firClass.companionObjectSymbol?.fir
                 ?.let(session::nestedClassifierScope)
-                ?.let(scopesToAdd::add)
+                ?.let {
+                    scopesToAdd.add(it)
+                    staticScopesToAdd?.add(it)
+                }
 
-            session.nestedClassifierScope(firClass)?.let(scopesToAdd::add)
+            session.nestedClassifierScope(firClass)?.let {
+                scopesToAdd.add(it)
+                staticScopesToAdd?.add(it.wrapNestedClassifierScopeWithoutSubstitution())
+            }
 
-            addScopes(scopesToAdd)
-            addTypeParametersScope(firClass)
+            if (staticScopesToAdd != null) {
+                if (firClass.typeParameters.isNotEmpty()) {
+                    scopesToAdd.add(FirMemberTypeParameterScope(firClass))
+                }
+                scopes = scopes.addingAll(scopesToAdd)
+                staticScopes = staticScopes.addingAll(staticScopesToAdd)
+            } else {
+                addScopes(scopesToAdd)
+                addTypeParametersScope(firClass)
+            }
         } else {
-            session.nestedClassifierScope(firClass)?.let(scopesToAdd::add)
-            addScopes(scopesToAdd)
+            session.nestedClassifierScope(firClass)?.let {
+                scopesToAdd.add(it)
+                staticScopesToAdd?.add(it.wrapNestedClassifierScopeWithoutSubstitution())
+            }
+
+            if (staticScopesToAdd != null) {
+                scopes = scopes.addingAll(scopesToAdd)
+                staticScopes = staticScopes.addingAll(staticScopesToAdd)
+            } else {
+                addScopes(scopesToAdd)
+            }
         }
 
         action()

@@ -38,6 +38,7 @@ internal object KlibSnapshotShrinker {
      * Retains only the snapshots referenced by [lookupSymbols], directly or transitively (e.g. via supertypes), so that the impact
      * of changes can still be computed.
      */
+    // TODO(KT-92165): Take a `MetricsReporter`, like `ClasspathSnapshotShrinker.shrinkClasspath`
     fun shrink(allSnapshots: List<KlibFileSnapshot>, lookupSymbols: Collection<LookupSymbolKey>): List<KlibFileSnapshot> {
         val lookupSymbolSet =
             LookupSymbolSet(lookupSymbols.asSequence().map { LookupSymbol(name = it.name, scope = it.scope) }.asIterable())
@@ -96,7 +97,7 @@ internal fun shrinkAndSaveKlibSnapshot(
 
     val snapshotFiles = classpathChanges.classpathSnapshotFiles
     reporter.measure(SAVE_SHRUNK_CURRENT_CLASSPATH_SNAPSHOT) {
-        ListExternalizer(KlibSnapshotExternalizer).saveToFile(snapshotFiles.shrunkPreviousClasspathSnapshotFile, shrunkCurrentSnapshot)
+        ListExternalizer(KlibFileSnapshotExternalizer).saveToFile(snapshotFiles.shrunkPreviousClasspathSnapshotFile, shrunkCurrentSnapshot)
     }
 
     reporter.debug {
