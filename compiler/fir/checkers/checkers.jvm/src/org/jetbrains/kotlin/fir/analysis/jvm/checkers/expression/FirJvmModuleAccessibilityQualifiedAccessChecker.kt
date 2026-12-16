@@ -6,8 +6,8 @@
 package org.jetbrains.kotlin.fir.analysis.jvm.checkers.expression
 
 import com.intellij.openapi.vfs.VirtualFile
+import org.jetbrains.kotlin.KtInMemoryTextSourceFile
 import org.jetbrains.kotlin.KtPsiSourceFile
-import org.jetbrains.kotlin.KtVirtualFileSourceFile
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirElement
@@ -79,9 +79,11 @@ object FirJvmModuleAccessibilityQualifiedAccessChecker : FirQualifiedAccessExpre
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun checkPackageAccess(classFile: BinaryClassFileHandle, referencedPackageFqName: FqName, element: FirElement) {
-        checkPackageAccess(referencedPackageFqName, element) { ourFile, resolver ->
-            resolver.checkAccessibility(ourFile, classFile, referencedPackageFqName)
-        }
+        checkPackageAccess(
+            referencedPackageFqName, element,
+            checkByFile = { ourFile, resolver -> resolver.checkAccessibility(ourFile, classFile, referencedPackageFqName) },
+            checkByPath = { ourPath, resolver -> resolver.checkAccessibility(ourPath, classFile, referencedPackageFqName) },
+        )
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
@@ -90,25 +92,34 @@ object FirJvmModuleAccessibilityQualifiedAccessChecker : FirQualifiedAccessExpre
         referencedPackageFqName: FqName,
         element: FirElement,
     ) {
-        checkPackageAccess(referencedPackageFqName, element) { ourFile, resolver ->
-            resolver.checkAccessibility(ourFile, fileFromPackage, referencedPackageFqName)
-        }
+        checkPackageAccess(
+            referencedPackageFqName, element,
+            checkByFile = { ourFile, resolver -> resolver.checkAccessibility(ourFile, fileFromPackage, referencedPackageFqName) },
+            checkByPath = { ourPath, resolver -> resolver.checkAccessibility(ourPath, fileFromPackage, referencedPackageFqName) },
+        )
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private inline fun checkPackageAccess(
         referencedPackageFqName: FqName,
         element: FirElement,
-        check: (fileFromOurModule: VirtualFile?, JavaModuleResolver) -> AccessError?,
+        checkByFile: (fileFromOurModule: VirtualFile?, JavaModuleResolver) -> AccessError?,
+        checkByPath: (sourceFileFromOurModule: String, JavaModuleResolver) -> AccessError?,
     ) {
-        val fileFromOurModule = when (val sourceFile = context.containingFileSymbol?.sourceFile) {
-            is KtPsiSourceFile -> (sourceFile.psiFile as? KtFile)?.analysisContext?.containingFile?.virtualFile
-                ?: sourceFile.psiFile.originalFile.virtualFile
-            is KtVirtualFileSourceFile -> sourceFile.virtualFile
-            else -> null
-        }
-
-        val diagnostic = check(fileFromOurModule, context.session.javaModuleResolverProvider.javaModuleResolver) ?: return
+        val resolver = context.session.javaModuleResolverProvider.javaModuleResolver
+        val diagnostic = when (val sourceFile = context.containingFileSymbol?.sourceFile) {
+            is KtPsiSourceFile -> checkByFile(
+                (sourceFile.psiFile as? KtFile)?.analysisContext?.containingFile?.virtualFile
+                    ?: sourceFile.psiFile.originalFile.virtualFile,
+                resolver,
+            )
+            // In-memory sources (REPL snippets, scripts given as text) belong to no module root
+            is KtInMemoryTextSourceFile, null -> checkByFile(null, resolver)
+            else -> when (val path = sourceFile.path) {
+                null -> checkByFile(null, resolver)
+                else -> checkByPath(path, resolver)
+            }
+        } ?: return
 
         val source = element.toReference(context.session)?.source ?: element.source
         when (diagnostic) {

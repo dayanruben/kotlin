@@ -60,9 +60,6 @@ object FirDiagnosticsCompilerResultsReporter {
         for ([sourceFile, diagnosticList] in diagnosticsCollector.diagnosticsByFile) {
             val positionFinder = lazy {
                 when (sourceFile) {
-                    is KtVirtualFileSourceFile,
-                    is KtInMemoryTextSourceFile,
-                        -> SequentialCloseablePositionFinder(sourceFile.getContentsAsStream().reader())
                     is KtIoFileSourceFile ->
                         if (sourceFile.file.isFile) // Additional check is needed for the IR case; see DiagnosticContextWithSuppressionImpl and KT-85141
                             SequentialCloseablePositionFinder(sourceFile.getContentsAsStream().reader())
@@ -75,7 +72,8 @@ object FirDiagnosticsCompilerResultsReporter {
                             SequentialCloseablePositionFinder(sourceFile.psiFile.text.byteInputStream().reader())
                         else null
                     null -> null
-                    else -> error("Unexpected source file type: $sourceFile")
+                    // Other sources (in-memory text, files found through the VFS) are read by their contents
+                    else -> SequentialCloseablePositionFinder(sourceFile.getContentsAsStream().reader())
                 }
             }
 
@@ -103,7 +101,7 @@ object FirDiagnosticsCompilerResultsReporter {
                                 MessageUtil.psiFileToMessageLocation(
                                     file,
                                     file.name,
-                                    PsiDiagnosticUtils.getLineAndColumnRange(file, diagnostic.textRanges)
+                                    PsiDiagnosticUtils.getLineAndColumnRange(file, diagnostic.textRanges.map { it.toPlatformTextRange() })
                                 )
                             }
                             else -> {
@@ -175,12 +173,8 @@ object FirDiagnosticsCompilerResultsReporter {
 
     private object InFileDiagnosticsComparator : Comparator<KtDiagnostic> {
         override fun compare(o1: KtDiagnostic, o2: KtDiagnostic): Int {
-            val range1 = o1.firstRange
-            val range2 = o2.firstRange
-
-            return if (range1 != range2) {
-                DiagnosticRangeUtils.TEXT_RANGE_COMPARATOR.compare(range1, range2)
-            } else o1.factory.name.compareTo(o2.factory.name)
+            val rangeComparison = o1.firstRange.compareTo(o2.firstRange)
+            return if (rangeComparison != 0) rangeComparison else o1.factory.name.compareTo(o2.factory.name)
         }
     }
 }

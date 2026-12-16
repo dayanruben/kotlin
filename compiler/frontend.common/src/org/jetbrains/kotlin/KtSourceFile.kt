@@ -5,8 +5,8 @@
 
 package org.jetbrains.kotlin
 
+import com.intellij.openapi.vfs.CharsetToolkit
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.psi.PsiFile
 import org.jetbrains.kotlin.utils.FileUtilKt
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -21,27 +21,6 @@ interface KtSourceFile {
 
     abstract override fun equals(other: Any?): Boolean
     abstract override fun hashCode(): Int
-}
-
-class KtPsiSourceFile(val psiFile: PsiFile) : KtSourceFile {
-    override val name: String
-        get() = psiFile.name
-
-    override val path: String?
-        get() = psiFile.virtualFile?.path
-
-    override val extension: String
-        get() = psiFile.virtualFile?.extension ?: ""
-
-    override fun getContentsAsStream(): InputStream = psiFile.virtualFile.inputStream
-
-    override fun equals(other: Any?): Boolean {
-        return this === other || (other as? KtPsiSourceFile)?.psiFile == psiFile
-    }
-
-    override fun hashCode(): Int {
-        return psiFile.hashCode()
-    }
 }
 
 class KtVirtualFileSourceFile(val virtualFile: VirtualFile) : KtSourceFile {
@@ -73,7 +52,8 @@ class KtIoFileSourceFile(val file: File) : KtSourceFile {
     override val extension: String
         get() = file.extension
 
-    override fun getContentsAsStream(): InputStream = file.inputStream()
+    // skips a byte order mark, as the VFS does, so that the parser and the diagnostic positions see the same text
+    override fun getContentsAsStream(): InputStream = CharsetToolkit.inputStreamSkippingBOM(file.inputStream().buffered())
 
     override fun equals(other: Any?): Boolean {
         return this === other || (other as? KtIoFileSourceFile)?.file == file

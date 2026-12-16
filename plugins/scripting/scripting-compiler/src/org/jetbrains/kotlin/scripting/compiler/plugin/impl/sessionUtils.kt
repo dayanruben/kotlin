@@ -26,7 +26,6 @@ import org.jetbrains.kotlin.fir.deserialization.ModuleDataProvider
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.java.FirCliSession
 import org.jetbrains.kotlin.fir.java.deserialization.JvmClassFileBasedSymbolProvider
-import org.jetbrains.kotlin.fir.pipeline.registerSyntaxComponent
 import org.jetbrains.kotlin.fir.resolve.providers.DEPENDENCIES_SYMBOL_PROVIDER_QUALIFIED_KEY
 import org.jetbrains.kotlin.fir.resolve.providers.FirProvider
 import org.jetbrains.kotlin.fir.resolve.providers.FirSymbolProvider
@@ -44,7 +43,8 @@ import org.jetbrains.kotlin.fir.scopes.FirKotlinScopeProvider
 import org.jetbrains.kotlin.fir.session.*
 import org.jetbrains.kotlin.fir.session.FirJvmSessionFactory.flattenAndFilterOwnProviders
 import org.jetbrains.kotlin.fir.session.FirJvmSessionFactory.registerLibrarySessionComponents
-import org.jetbrains.kotlin.fir.syntax.syntaxComponent
+import org.jetbrains.kotlin.fir.syntax.FirParseTreeComponent
+import org.jetbrains.kotlin.fir.syntax.parseTreeKind
 import org.jetbrains.kotlin.jvm.environment.JvmClasspath
 import org.jetbrains.kotlin.jvm.environment.JvmClasspathRootId
 import org.jetbrains.kotlin.load.java.structure.JavaAnnotation
@@ -131,7 +131,7 @@ internal fun createScriptAnnotationResolutionSession(
     hostConfiguration: ScriptingHostConfiguration,
     script: SourceCode,
 ): FirSession {
-    val parseTreeKind = contextSession.syntaxComponent.parseTreeKind.takeIf { it !is PsiParseTreeKind || script is KtFileScriptSource }
+    val parseTreeKind = contextSession.parseTreeKind.takeIf { it !is PsiParseTreeKind || script is KtFileScriptSource }
         ?: DEFAULT_PARSE_TREE_KIND
     val configuration = CompilerConfiguration.create(parseTreeKind = parseTreeKind).apply {
         languageVersionSettings = contextSession.languageVersionSettings
@@ -150,8 +150,8 @@ internal fun createScriptAnnotationResolutionSession(
         registerCliCompilerAndCommonComponents(
             configuration.languageVersionSettings, isMetadataCompilation = false, configuration.parseTreeKind,
         )
-        registerResolveComponents(configuration.parseTreeKind)
-        registerSyntaxComponent(configuration.parseTreeKind)
+        registerResolveComponents()
+        register(FirParseTreeComponent::class, FirParseTreeComponent(configuration.parseTreeKind))
         registerCliCompilerOnlyResolveComponents(
             configuration.diagnosticFactoriesStorage ?: error("diagnosticFactoriesStorage is not registered in the configuration")
         )
