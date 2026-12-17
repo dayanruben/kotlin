@@ -47,6 +47,8 @@ of the `code-rules.md`). `@path` lines at the top of a file include the rules fr
 
 Before changing or creating a file, read the `code-rules.md` files in its directory and in every parent directory
 up to the repository root, including the files they include, and follow the rules that apply to the file.
+The `@path` lines are not expanded for you: open every included file, and the files it includes in turn,
+before the first edit.
 
 ## Areas
 
@@ -80,6 +82,10 @@ If you're not sure about the area, ask the user.
 ## Running Individual Tests
 
 **MANDATORY: First check the [Areas](#areas) table above — some areas have specialized test tooling.**
+
+**If in doubt, check if the test infrastructure supports what you want to verify before testing it manually**, e.g., by building
+`dist` and running `kotlinc` from a script. It usually does, and unlike a manual check, a test stays in the repository.
+See [What the Test Infrastructure Can Do](testing.md#what-the-test-infrastructure-can-do).
 
 Managed test data (most of `analysis/`, `compiler/psi/psi-impl`, and the diagnostic test data of the compiler and its
 plugins) is checked and updated only with
