@@ -4,7 +4,6 @@ KaNamedClassSymbol:
   classId: test/KotlinClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -12,6 +11,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: FINAL
@@ -39,7 +39,6 @@ KaNamedClassSymbol:
   classId: test/SuperClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -47,6 +46,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: ABSTRACT
@@ -78,7 +78,6 @@ KaNamedClassSymbol:
   classId: test/JavaClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -86,6 +85,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: OPEN

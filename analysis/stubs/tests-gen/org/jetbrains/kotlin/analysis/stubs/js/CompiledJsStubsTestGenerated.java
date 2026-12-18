@@ -767,6 +767,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
   }
 
   @Test
+  @TestMetadata("ImportsWithComments_ERR.kt")
+  public void testImportsWithComments_ERR() {
+    run("ImportsWithComments_ERR.kt");
+  }
+
+  @Test
   @TestMetadata("Imports_ERR.kt")
   public void testImports_ERR() {
     run("Imports_ERR.kt");
@@ -1460,6 +1466,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
   @TestMetadata("varargArgumentWithFunctionalType.kt")
   public void testVarargArgumentWithFunctionalType() {
     run("varargArgumentWithFunctionalType.kt");
+  }
+
+  @Test
+  @TestMetadata("versionRequirements.kt")
+  public void testVersionRequirements() {
+    run("versionRequirements.kt");
   }
 
   @Test
@@ -2443,6 +2455,18 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     @TestMetadata("contextFunctions.kt")
     public void testContextFunctions() {
       run("contextFunctions.kt");
+    }
+
+    @Test
+    @TestMetadata("contextParametersInUnsupportedPositions.kt")
+    public void testContextParametersInUnsupportedPositions() {
+      run("contextParametersInUnsupportedPositions.kt");
+    }
+
+    @Test
+    @TestMetadata("contextParametersInUnsupportedPositionsRecovery.kt")
+    public void testContextParametersInUnsupportedPositionsRecovery() {
+      run("contextParametersInUnsupportedPositionsRecovery.kt");
     }
 
     @Test

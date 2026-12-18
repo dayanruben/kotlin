@@ -42,7 +42,6 @@ open class IrMangleComputer(
         /*ValueParameter=*/IrValueParameter,
         /*TypeParameterContainer=*/IrDeclaration,
         /*FunctionDeclaration=*/IrFunction,
-        /*Session=*/Nothing?,
         >(
     builder,
     mode,
@@ -50,7 +49,7 @@ open class IrMangleComputer(
     useEffectiveTypeVariances = useEffectiveTypeVariances
 ) {
 
-    final override fun getTypeSystemContext(session: Nothing?) = object : IrTypeSystemContext {
+    final override fun getTypeSystemContext() = object : IrTypeSystemContext {
         override val irBuiltIns: IrBuiltIns
             get() = throw UnsupportedOperationException("Builtins are unavailable")
     }
@@ -135,16 +134,16 @@ open class IrMangleComputer(
 
     final override fun getIndexOfTypeParameter(typeParameter: IrTypeParameterSymbol, container: IrDeclaration) = typeParameter.owner.index
 
-    final override fun mangleType(tBuilder: StringBuilder, type: IrType, declarationSiteSession: Nothing?) {
+    final override fun mangleType(type: IrType) {
         when (type) {
             is IrSimpleType if type.errorUnionElements.isNotEmpty() -> {
-                tBuilder.appendSignature(MangleConstant.UNION_TYPE.prefix)
+                builder.appendSignature(MangleConstant.UNION_TYPE.prefix)
                 type.errorUnionElements.forEachIndexed { i, element ->
-                    if (i != 0) tBuilder.appendSignature(MangleConstant.UNION_TYPE.separator)
-                    mangleType(tBuilder, element, declarationSiteSession)
+                    if (i != 0) builder.appendSignature(MangleConstant.UNION_TYPE.separator)
+                    mangleType(element)
                 }
-                tBuilder.appendSignature(MangleConstant.UNION_TYPE.suffix)
-                mangleTypePlatformSpecific(type, tBuilder)
+                builder.appendSignature(MangleConstant.UNION_TYPE.suffix)
+                mangleTypePlatformSpecific(type)
             }
             is IrSimpleType -> {
                 when (val classifier = type.classifier) {
@@ -158,19 +157,19 @@ open class IrMangleComputer(
                             else -> error("Unbound classifier with signature $signature inside type ${type.render()}")
                         }
                     }
-                    is IrTypeParameterSymbol -> tBuilder.mangleTypeParameterReference(classifier)
+                    is IrTypeParameterSymbol -> mangleTypeParameterReference(classifier)
                     is IrScriptSymbol -> {}
                 }
 
-                mangleTypeArguments(tBuilder, type, null)
+                mangleTypeArguments(type)
 
                 //TODO
-                if (type.isMarkedNullable()) tBuilder.appendSignature(MangleConstant.Q_MARK)
+                if (type.isMarkedNullable()) builder.appendSignature(MangleConstant.Q_MARK)
 
-                mangleTypePlatformSpecific(type, tBuilder)
+                mangleTypePlatformSpecific(type)
             }
-            is IrDynamicType -> tBuilder.appendSignature(MangleConstant.DYNAMIC_MARK)
-            is IrErrorType -> tBuilder.appendSignature(MangleConstant.ERROR_MARK)
+            is IrDynamicType -> builder.appendSignature(MangleConstant.DYNAMIC_MARK)
+            is IrErrorType -> builder.appendSignature(MangleConstant.ERROR_MARK)
         }
     }
 
@@ -241,19 +240,19 @@ open class IrMangleComputer(
             val contextParameters = accessor?.parameters?.filter { it.kind == IrParameterKind.Context }.orEmpty()
             if (contextParameters.isNotEmpty()) {
                 contextParameters.collectForMangler(builder, MangleConstant.VALUE_PARAMETERS) {
-                    mangleValueParameter(this, it, null)
+                    mangleValueParameter(it)
                 }
             }
 
             accessor?.parameters?.firstOrNull { it.kind == IrParameterKind.ExtensionReceiver }?.let {
                 builder.appendSignature(MangleConstant.EXTENSION_RECEIVER_PREFIX)
-                mangleValueParameter(builder, it, null)
+                mangleValueParameter(it)
             }
 
             val typeParameters = accessor?.typeParameters ?: emptyList()
 
             typeParameters.collectForMangler(builder, MangleConstant.TYPE_PARAMETERS) {
-                mangleTypeParameter(this, it.symbol, it.index, null)
+                mangleTypeParameter(it.symbol, it.index)
             }
 
             builder.append(declaration.name.asString())
@@ -314,7 +313,6 @@ open class IrMangleComputer(
                 isConstructor = false,
                 isStatic = isStatic,
                 container = container,
-                session = null
             )
         }
 
@@ -324,7 +322,6 @@ open class IrMangleComputer(
                 isConstructor = true,
                 isStatic = false,
                 container = declaration,
-                session = null
             )
         }
     }

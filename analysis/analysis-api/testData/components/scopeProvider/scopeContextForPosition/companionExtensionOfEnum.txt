@@ -16,7 +16,6 @@ scopes:
         classId: E.Nested
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -24,6 +23,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -51,7 +51,6 @@ scopes:
         annotations: []
         callableId: /E.A
         contextParameters: []
-        contextReceivers: []
         initializer: null
         isActual: false
         isCompanion: true
@@ -78,7 +77,6 @@ scopes:
         annotations: []
         callableId: /E.B
         contextParameters: []
-        contextReceivers: []
         initializer: null
         isActual: false
         isCompanion: true
@@ -105,7 +103,6 @@ scopes:
         annotations: []
         callableId: /E.values
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -145,7 +142,6 @@ scopes:
         annotations: []
         callableId: /E.valueOf
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -179,7 +175,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             hasDeclaredDefaultValue: false
             hasDefaultValue: false
             isActual: false
@@ -215,13 +210,11 @@ scopes:
         backingFieldSymbol: null
         callableId: /E.entries
         contextParameters: []
-        contextReceivers: []
         getter: KaPropertyGetterSymbol:
           anchorPsi: KtClass
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           hasStableParameterNames: true
           isActual: false
           isCompanion: false
@@ -349,7 +342,6 @@ scopes:
         classId: E
         classKind: ENUM_CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -357,6 +349,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: FINAL
@@ -383,7 +376,6 @@ scopes:
         annotations: []
         callableId: /f
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -410,7 +402,6 @@ scopes:
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           isActual: false
           isCompanion: false
           isDelegated: false

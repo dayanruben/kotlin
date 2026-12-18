@@ -1,6 +1,6 @@
 /*
  * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
- * Use of this| source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
  */
 
 package org.jetbrains.kotlin.fir.lightTree.converter
@@ -13,9 +13,7 @@ import org.jetbrains.kotlin.fir.builder.Context
 import org.jetbrains.kotlin.fir.declarations.FirReplSnippet
 import org.jetbrains.kotlin.fir.declarations.builder.FirReplSnippetBuilder
 import org.jetbrains.kotlin.fir.expressions.builder.FirBlockBuilder
-import org.jetbrains.kotlin.syntax.BasicSyntaxElementTypeIds
 import org.jetbrains.kotlin.syntax.SyntaxId
-import org.jetbrains.kotlin.syntax.SyntaxIdSet
 import org.jetbrains.kotlin.syntax.KotlinSyntaxNodeTypeIds
 import org.jetbrains.kotlin.syntax.KotlinSyntaxTokenIds
 import org.jetbrains.kotlin.syntax.isExpression
@@ -30,40 +28,72 @@ abstract class AbstractTreeRawFirBuilder<Node : Any, Type : Any>(
         return this.asText.replace("`", "")
     }
 
-    abstract fun Node.getParent(): Node?
+    abstract val Node.parent: Node?
 
-    private fun Node.getModifierList(): Node? = getChildNodeByTokenId(KotlinSyntaxNodeTypeIds.MODIFIER_LIST)
+    private fun Node.getModifierList(): Node? = getChildNodeBySyntaxId(KotlinSyntaxNodeTypeIds.MODIFIER_LIST)
 
-    private fun Node.getVarargKeyword(): Node? = getChildNodeByTokenId(KotlinSyntaxTokenIds.VARARG_MODIFIER)
+    private fun Node.getVarargKeyword(): Node? = getChildNodeBySyntaxId(KotlinSyntaxTokenIds.VARARG_MODIFIER)
 
     override val Node.isVararg: Boolean
         get() = getModifierList()?.getVarargKeyword() != null
 
-    override fun Node.isArrayAccessExpression(): Boolean = toTokenId() == KotlinSyntaxNodeTypeIds.ARRAY_ACCESS_EXPRESSION
+    override fun KtSourceElement.isChildInParentheses(): Boolean =
+        toNode().parent?.syntaxId == KotlinSyntaxNodeTypeIds.PARENTHESIZED
 
-    override fun Node.isSafeAccessExpression(): Boolean = when (toTokenId()) {
+    override val Node.receiverExpression: Node?
+        get() {
+            var candidate: Node? = null
+            forEachChildren {
+                when (it.syntaxId) {
+                    KotlinSyntaxTokenIds.DOT, KotlinSyntaxTokenIds.SAFE_ACCESS, KotlinSyntaxTokenIds.ERROR_SAFE_ACCESS -> return candidate
+                    else -> if (it.syntaxId.isExpression()) candidate = it
+                }
+            }
+            return null
+        }
+
+    override val Node.selectorExpression: Node?
+        get() {
+            var isSelector = false
+            forEachChildren {
+                when (it.syntaxId) {
+                    KotlinSyntaxTokenIds.DOT, KotlinSyntaxTokenIds.SAFE_ACCESS, KotlinSyntaxTokenIds.ERROR_SAFE_ACCESS -> isSelector = true
+                    else -> if (isSelector && it.syntaxId.isExpression()) return it
+                }
+            }
+            return null
+        }
+
+    override val Node.indexExpressions: List<Node>?
+        get() = getChildNodeBySyntaxId(KotlinSyntaxNodeTypeIds.INDICES)?.forEachChildrenReturnList { node, container ->
+            if (node.syntaxId.isExpression()) container += node
+        }
+
+    override fun Node.isArrayAccessExpression(): Boolean = syntaxId == KotlinSyntaxNodeTypeIds.ARRAY_ACCESS_EXPRESSION
+
+    override fun Node.isSafeAccessExpression(): Boolean = when (syntaxId) {
         KotlinSyntaxNodeTypeIds.SAFE_ACCESS_EXPRESSION, KotlinSyntaxNodeTypeIds.ERROR_SAFE_ACCESS_EXPRESSION -> true
         else -> false
     }
 
-    override fun Node.isStringInterpolationPrefixOrQuote(): Boolean = when (toTokenId()) {
+    override fun Node.isStringInterpolationPrefixOrQuote(): Boolean = when (syntaxId) {
         KotlinSyntaxNodeTypeIds.STRING_INTERPOLATION_PREFIX, KotlinSyntaxTokenIds.OPEN_QUOTE, KotlinSyntaxTokenIds.CLOSING_QUOTE -> true
         else -> false
     }
 
     override fun Node.isLiteralStringTemplateEntry(): Boolean =
-        toTokenId() == KotlinSyntaxNodeTypeIds.LITERAL_STRING_TEMPLATE_ENTRY
+        syntaxId == KotlinSyntaxNodeTypeIds.LITERAL_STRING_TEMPLATE_ENTRY
 
     override fun Node.isEscapeStringTemplateEntry(): Boolean =
-        toTokenId() == KotlinSyntaxNodeTypeIds.ESCAPE_STRING_TEMPLATE_ENTRY
+        syntaxId == KotlinSyntaxNodeTypeIds.ESCAPE_STRING_TEMPLATE_ENTRY
 
-    override fun Node.isShortOrLongStringTemplateEntry(): Boolean = when (toTokenId()) {
+    override fun Node.isShortOrLongStringTemplateEntry(): Boolean = when (syntaxId) {
         KotlinSyntaxNodeTypeIds.SHORT_STRING_TEMPLATE_ENTRY, KotlinSyntaxNodeTypeIds.LONG_STRING_TEMPLATE_ENTRY -> true
         else -> false
     }
 
     override fun Type.toConstantValueKind(): ConstantValueKind? {
-        return when (typeToTokenId()) {
+        return when (typeToSyntaxId()) {
             KotlinSyntaxNodeTypeIds.INTEGER_CONSTANT -> ConstantValueKind.Int
             KotlinSyntaxNodeTypeIds.FLOAT_CONSTANT -> ConstantValueKind.Float
             KotlinSyntaxNodeTypeIds.BOOLEAN_CONSTANT -> ConstantValueKind.Boolean
@@ -81,8 +111,7 @@ abstract class AbstractTreeRawFirBuilder<Node : Any, Type : Any>(
         // This should be fine since the label is meaningless and unusable for a ++/-- argument or assignment LHS.
         var unwrapped: Node? = this
         while (true) {
-            val tokenId = unwrapped?.toTokenId()
-            unwrapped = when (tokenId) {
+            unwrapped = when (unwrapped?.syntaxId) {
                 KotlinSyntaxNodeTypeIds.PARENTHESIZED -> unwrapped.getExpressionInParentheses()
                 KotlinSyntaxNodeTypeIds.LABELED_EXPRESSION -> unwrapped.getLabeledExpression()
                 KotlinSyntaxNodeTypeIds.ANNOTATED_EXPRESSION -> unwrapped.getAnnotatedExpression()
@@ -93,44 +122,38 @@ abstract class AbstractTreeRawFirBuilder<Node : Any, Type : Any>(
 
     abstract fun KtSourceElement.toNode(): Node
 
+    /** Returns the children of the node. The result is not copied if the tree allows that, so it must not be modified. */
     abstract fun Node.getChildren(): List<Node>
-    abstract fun Node.getChildrenAsArray(): Array<out Node?>
 
     inline fun Node.forEachChildren(f: (Node) -> Unit) {
-        val kidsArray = getChildrenAsArray()
-        for (kid in kidsArray) {
-            if (kid == null) break
-            if (isIgnoredToken(kid.toTokenId())) continue
-            f(kid)
+        val children = getChildren()
+        // Iterate by index to avoid allocating an iterator on every call: the function is used for almost every node.
+        // The lists of both trees are backed by arrays, so access by index is cheap.
+        for (index in children.indices) {
+            f(children[index])
         }
     }
 
     inline fun <T> Node.forEachChildrenReturnList(f: (Node, MutableList<T>) -> Unit): MutableList<T> {
-        val kidsArray = getChildrenAsArray()
-
         val container = mutableListOf<T>()
-        for (kid in kidsArray) {
-            if (kid == null) break
-            if (isIgnoredToken(kid.toTokenId())) continue
-            f(kid, container)
-        }
-
+        forEachChildren { f(it, container) }
         return container
     }
 
-    fun Node.toTokenId(): SyntaxId = elementType.typeToTokenId()
+    val Node.syntaxId: SyntaxId
+        get() = elementType.typeToSyntaxId()
 
-    abstract fun Type.typeToTokenId(): SyntaxId
+    abstract fun Type.typeToSyntaxId(): SyntaxId
 
-    fun Node.getOperationTokenId(): SyntaxId {
-        return getChildren().first().toTokenId()
+    fun Node.getOperationSyntaxId(): SyntaxId {
+        return getChildren().first().syntaxId
     }
 
     fun Node.getFirstChild(): Node? = getChildren().firstOrNull()
 
     fun Node.getFirstChildExpressionUnwrapped(): Node? {
         val expression = getFirstChildExpression() ?: return null
-        return if (expression.toTokenId() == KotlinSyntaxNodeTypeIds.PARENTHESIZED) {
+        return if (expression.syntaxId == KotlinSyntaxNodeTypeIds.PARENTHESIZED) {
             expression.getFirstChildExpressionUnwrapped()
         } else {
             expression
@@ -138,11 +161,11 @@ abstract class AbstractTreeRawFirBuilder<Node : Any, Type : Any>(
     }
 
     fun Node.getFirstChildExpression(): Node? {
-        return getChildren().firstOrNull { it.toTokenId().isExpression() }
+        return getChildren().firstOrNull { it.syntaxId.isExpression() }
     }
 
     fun Node.getLastChildExpression(): Node? {
-        return getChildren().lastOrNull { it.toTokenId().isExpression() }
+        return getChildren().lastOrNull { it.syntaxId.isExpression() }
     }
 
     override fun Node.getExpressionInParentheses(): Node? {
@@ -154,11 +177,11 @@ abstract class AbstractTreeRawFirBuilder<Node : Any, Type : Any>(
     override fun Node.getLabeledExpression(): Node? = getLastChildExpression()
 
     override fun Node.getLabelName(): String? {
-        if (toTokenId() == KotlinSyntaxNodeTypeIds.FUNCTION) {
-            return getParent()?.getLabelName()
+        if (syntaxId == KotlinSyntaxNodeTypeIds.FUNCTION) {
+            return parent?.getLabelName()
         }
         this.forEachChildren {
-            when (it.toTokenId()) {
+            when (it.syntaxId) {
                 KotlinSyntaxNodeTypeIds.LABEL_QUALIFIER -> return it.asText.replaceFirst("@", "").let(::unquoteIdentifier)
             }
         }
@@ -180,14 +203,17 @@ abstract class AbstractTreeRawFirBuilder<Node : Any, Type : Any>(
     override val Node.arrayExpression: Node?
         get() = getFirstChildExpression()
 
-    fun Node.getChildNodeByTokenId(tokenId: SyntaxId): Node? {
-        return getChildrenAsArray().firstOrNull { it?.toTokenId() == tokenId }
+    fun Node.getChildNodeBySyntaxId(syntaxId: SyntaxId): Node? {
+        forEachChildren {
+            if (it.syntaxId == syntaxId) return it
+        }
+        return null
     }
 
-    fun Node?.getChildNodesByTokenId(tokenId: SyntaxId): List<Node> {
+    fun Node?.getChildNodesBySyntaxId(syntaxId: SyntaxId): List<Node> {
         return this?.forEachChildrenReturnList { node, container ->
-            when (node.toTokenId()) {
-                tokenId -> container += node
+            when (node.syntaxId) {
+                syntaxId -> container += node
             }
         } ?: emptyList()
     }
@@ -201,16 +227,5 @@ abstract class AbstractTreeRawFirBuilder<Node : Any, Type : Any>(
         statementsSetup: MutableList<FirElement>.() -> Unit,
     ): FirReplSnippet {
         shouldNotBeCalled("REPL snippets are converted by TreeRawFirDeclarationBuilderProxy")
-    }
-
-    companion object {
-        val ignoredTokensId: SyntaxIdSet = SyntaxIdSet.of(
-            KotlinSyntaxTokenIds.EOL_COMMENT, KotlinSyntaxTokenIds.BLOCK_COMMENT, KotlinSyntaxTokenIds.DOC_COMMENT, KotlinSyntaxTokenIds.SHEBANG_COMMENT,
-            BasicSyntaxElementTypeIds.WHITE_SPACE, BasicSyntaxElementTypeIds.BAD_CHARACTER, BasicSyntaxElementTypeIds.ERROR_ELEMENT,
-            KotlinSyntaxTokenIds.SEMICOLON,
-        )
-
-        // TODO: the `NO_ID` check should be removed, KT-91283
-        fun isIgnoredToken(tokenId: SyntaxId): Boolean = tokenId == BasicSyntaxElementTypeIds.NO_ID || tokenId in ignoredTokensId
     }
 }

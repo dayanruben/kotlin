@@ -976,12 +976,6 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
     }
 
     @Test
-    @TestMetadata("contextParameterOnErrorPrimaryConstructor.kt")
-    public void testContextParameterOnErrorPrimaryConstructor() {
-      run("contextParameterOnErrorPrimaryConstructor.kt");
-    }
-
-    @Test
     @TestMetadata("contextParameterOnFunction.kt")
     public void testContextParameterOnFunction() {
       run("contextParameterOnFunction.kt");
@@ -1045,6 +1039,12 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
     @TestMetadata("functionWithMixedContextList.kt")
     public void testFunctionWithMixedContextList() {
       run("functionWithMixedContextList.kt");
+    }
+
+    @Test
+    @TestMetadata("lambdaWithImplicitContextParameter.kt")
+    public void testLambdaWithImplicitContextParameter() {
+      run("lambdaWithImplicitContextParameter.kt");
     }
 
     @Test

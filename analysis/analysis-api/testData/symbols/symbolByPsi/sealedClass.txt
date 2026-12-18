@@ -3,7 +3,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /InterfaceA.foo
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -52,7 +51,6 @@ KaNamedClassSymbol:
   classId: InterfaceA
   classKind: INTERFACE
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -60,6 +58,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: ABSTRACT
@@ -86,7 +85,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /SealedClassWithImplicitConstructor.foo
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -134,7 +132,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /SealedClassWithImplicitConstructor.function
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -182,7 +179,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /SealedClassWithImplicitConstructor.privateFunction
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -230,7 +226,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /SealedClassWithImplicitConstructor.internalFunction
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -281,7 +276,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     isActual: false
     isCompanion: false
     isDelegated: false
@@ -315,13 +309,11 @@ KaKotlinPropertySymbol:
     importableFqName: null
   callableId: /SealedClassWithImplicitConstructor.variable
   contextParameters: []
-  contextReceivers: []
   getter: KaPropertyGetterSymbol:
     anchorPsi: KtProperty
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     hasStableParameterNames: true
     isActual: false
     isCompanion: false
@@ -386,7 +378,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     hasStableParameterNames: true
     isActual: false
     isCompanion: false
@@ -404,7 +395,6 @@ KaKotlinPropertySymbol:
       annotations: []
       callableId: null
       contextParameters: []
-      contextReceivers: []
       hasDeclaredDefaultValue: false
       hasDefaultValue: false
       isActual: false
@@ -451,7 +441,6 @@ KaKotlinPropertySymbol:
         annotations: []
         callableId: null
         contextParameters: []
-        contextReceivers: []
         hasDeclaredDefaultValue: false
         hasDefaultValue: false
         isActual: false
@@ -517,7 +506,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     isActual: false
     isCompanion: false
     isDelegated: false
@@ -551,13 +539,11 @@ KaKotlinPropertySymbol:
     importableFqName: null
   callableId: /SealedClassWithImplicitConstructor.privateVariable
   contextParameters: []
-  contextReceivers: []
   getter: KaPropertyGetterSymbol:
     anchorPsi: KtProperty
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     hasStableParameterNames: true
     isActual: false
     isCompanion: false
@@ -622,7 +608,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     hasStableParameterNames: true
     isActual: false
     isCompanion: false
@@ -640,7 +625,6 @@ KaKotlinPropertySymbol:
       annotations: []
       callableId: null
       contextParameters: []
-      contextReceivers: []
       hasDeclaredDefaultValue: false
       hasDefaultValue: false
       isActual: false
@@ -687,7 +671,6 @@ KaKotlinPropertySymbol:
         annotations: []
         callableId: null
         contextParameters: []
-        contextReceivers: []
         hasDeclaredDefaultValue: false
         hasDefaultValue: false
         isActual: false
@@ -753,7 +736,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     isActual: false
     isCompanion: false
     isDelegated: false
@@ -787,13 +769,11 @@ KaKotlinPropertySymbol:
     importableFqName: null
   callableId: /SealedClassWithImplicitConstructor.internalVariable
   contextParameters: []
-  contextReceivers: []
   getter: KaPropertyGetterSymbol:
     anchorPsi: KtProperty
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     hasStableParameterNames: true
     isActual: false
     isCompanion: false
@@ -858,7 +838,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     hasStableParameterNames: true
     isActual: false
     isCompanion: false
@@ -876,7 +855,6 @@ KaKotlinPropertySymbol:
       annotations: []
       callableId: null
       contextParameters: []
-      contextReceivers: []
       hasDeclaredDefaultValue: false
       hasDefaultValue: false
       isActual: false
@@ -923,7 +901,6 @@ KaKotlinPropertySymbol:
         annotations: []
         callableId: null
         contextParameters: []
-        contextReceivers: []
         hasDeclaredDefaultValue: false
         hasDefaultValue: false
         isActual: false
@@ -987,7 +964,6 @@ KaNamedClassSymbol:
   classId: SealedClassWithImplicitConstructor.NestedClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -995,6 +971,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -1022,7 +999,6 @@ KaNamedClassSymbol:
   classId: SealedClassWithImplicitConstructor.InnerClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1030,6 +1006,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -1057,7 +1034,6 @@ KaNamedClassSymbol:
   classId: SealedClassWithImplicitConstructor.NestedObject
   classKind: OBJECT
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1065,6 +1041,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -1092,7 +1069,6 @@ KaNamedClassSymbol:
   classId: SealedClassWithImplicitConstructor.NestedInterface
   classKind: INTERFACE
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1100,6 +1076,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: ABSTRACT
@@ -1127,7 +1104,6 @@ KaNamedClassSymbol:
   classId: SealedClassWithImplicitConstructor.NestedAnnotation
   classKind: ANNOTATION_CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1135,6 +1111,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -1186,7 +1163,6 @@ KaNamedClassSymbol:
   classId: SealedClassWithImplicitConstructor
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1194,6 +1170,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: SEALED
@@ -1221,7 +1198,6 @@ KaConstructorSymbol:
   callableId: null
   containingClassId: SealedClassWithExplicitConstructor
   contextParameters: []
-  contextReceivers: []
   hasStableParameterNames: true
   isActual: false
   isCompanion: false
@@ -1246,7 +1222,6 @@ KaConstructorSymbol:
       annotations: []
       callableId: null
       contextParameters: []
-      contextReceivers: []
       hasDeclaredDefaultValue: false
       hasDefaultValue: false
       isActual: false
@@ -1284,7 +1259,6 @@ KaConstructorSymbol:
       annotations: []
       callableId: null
       contextParameters: []
-      contextReceivers: []
       hasDeclaredDefaultValue: false
       hasDefaultValue: false
       isActual: false
@@ -1332,7 +1306,6 @@ KaConstructorSymbol:
   callableId: null
   containingClassId: SealedClassWithExplicitConstructor
   contextParameters: []
-  contextReceivers: []
   hasStableParameterNames: true
   isActual: false
   isCompanion: false
@@ -1366,7 +1339,6 @@ KaNamedClassSymbol:
   classId: SealedClassWithExplicitConstructor
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1374,6 +1346,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: SEALED

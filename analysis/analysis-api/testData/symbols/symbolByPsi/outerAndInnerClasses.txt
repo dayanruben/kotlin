@@ -46,7 +46,6 @@ KaNamedClassSymbol:
   classId: X.Y
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -54,6 +53,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -123,7 +123,6 @@ KaNamedClassSymbol:
   classId: X.Z
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -131,6 +130,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -242,7 +242,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -250,6 +249,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -319,7 +319,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -327,6 +326,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -417,7 +417,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -425,6 +424,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -494,7 +494,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -502,6 +501,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -613,7 +613,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -621,6 +620,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -690,7 +690,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -698,6 +697,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -746,7 +746,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -754,6 +753,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: LOCAL
   modality: FINAL
@@ -801,7 +801,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: null
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -875,7 +874,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -883,6 +881,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -931,7 +930,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -939,6 +937,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: LOCAL
   modality: FINAL
@@ -986,7 +985,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /X.foo
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -1060,7 +1058,6 @@ KaNamedClassSymbol:
   classId: X
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1068,6 +1065,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: FINAL

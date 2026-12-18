@@ -29,9 +29,8 @@ open class DescriptorMangleComputer(builder: StringBuilder, mode: MangleMode, us
             /*ValueParameter=*/ParameterDescriptor,
             /*TypeParameterContainer=*/DeclarationDescriptor, // CallableDescriptor or ClassDescriptor
             /*FunctionDeclaration=*/FunctionDescriptor,
-            /*Session=*/Nothing?,
             >(builder, mode, useEffectiveTypeVariances = useEffectiveTypeVariances) {
-    final override fun getTypeSystemContext(session: Nothing?): TypeSystemContext = SimpleClassicTypeSystemContext
+    final override fun getTypeSystemContext(): TypeSystemContext = SimpleClassicTypeSystemContext
 
     override fun copy(newMode: MangleMode) = DescriptorMangleComputer(builder, newMode)
 
@@ -87,27 +86,27 @@ open class DescriptorMangleComputer(builder: StringBuilder, mode: MangleMode, us
         valueParameter.type
 
     @Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE")
-    final override fun mangleType(tBuilder: StringBuilder, wrappedType: KotlinType, declarationSiteSession: Nothing?) {
+    final override fun mangleType(wrappedType: KotlinType) {
         when (val type = wrappedType.unwrap()) {
             is SimpleType -> {
 
                 when (val classifier = type.constructor.declarationDescriptor) {
                     is ErrorClassDescriptor -> {
-                        tBuilder.appendSignature(MangleConstant.ERROR_MARK)
+                        builder.appendSignature(MangleConstant.ERROR_MARK)
                         return
                     }
                     is ClassDescriptor -> with(copy(MangleMode.FQNAME)) { classifier.visit() }
-                    is TypeParameterDescriptor -> tBuilder.mangleTypeParameterReference(classifier)
+                    is TypeParameterDescriptor -> mangleTypeParameterReference(classifier)
                     else -> error("Unexpected classifier: $classifier")
                 }
 
-                mangleTypeArguments(tBuilder, type, null)
+                mangleTypeArguments(type)
 
-                if (type.isMarkedNullable) tBuilder.appendSignature(MangleConstant.Q_MARK)
+                if (type.isMarkedNullable) builder.appendSignature(MangleConstant.Q_MARK)
 
-                mangleTypePlatformSpecific(type, tBuilder)
+                mangleTypePlatformSpecific(type)
             }
-            is DynamicType -> tBuilder.appendSignature(MangleConstant.DYNAMIC_MARK)
+            is DynamicType -> builder.appendSignature(MangleConstant.DYNAMIC_MARK)
             is FlexibleType -> {
                 // Reproduce type approximation done for flexible types in TypeTranslator.
                 val upper = type.upperBound
@@ -121,8 +120,8 @@ open class DescriptorMangleComputer(builder: StringBuilder, mode: MangleMode, us
                         lower.replace(newArguments = upper.arguments)
                     } else lower
                     val mixed = intermediate.makeNullableAsSpecified(upper.isMarkedNullable)
-                    mangleType(tBuilder, mixed, null)
-                } else mangleType(tBuilder, upper, null)
+                    mangleType(mixed)
+                } else mangleType(upper)
             }
         }
     }
@@ -143,7 +142,6 @@ open class DescriptorMangleComputer(builder: StringBuilder, mode: MangleMode, us
             isConstructor = false,
             isStatic = property.isRealStatic,
             container = property,
-            session = null
         )
     }
 
@@ -165,7 +163,6 @@ open class DescriptorMangleComputer(builder: StringBuilder, mode: MangleMode, us
                 isConstructor = false,
                 isStatic = descriptor.isRealStatic,
                 container = descriptor,
-                session = null
             )
         }
 
@@ -195,7 +192,6 @@ open class DescriptorMangleComputer(builder: StringBuilder, mode: MangleMode, us
                 isConstructor = true,
                 isStatic = constructorDescriptor.isRealStatic,
                 container = constructorDescriptor,
-                session = null
             )
         }
 
@@ -219,18 +215,18 @@ open class DescriptorMangleComputer(builder: StringBuilder, mode: MangleMode, us
                 val contextParameters = actualDescriptor.contextReceiverParameters
                 if (contextParameters.isNotEmpty()) {
                     contextParameters.collectForMangler(builder, MangleConstant.VALUE_PARAMETERS) {
-                        mangleValueParameter(this, it, null)
+                        mangleValueParameter(it)
                     }
                 }
 
                 val extensionReceiver = actualDescriptor.extensionReceiverParameter
                 if (extensionReceiver != null) {
                     builder.appendSignature(MangleConstant.EXTENSION_RECEIVER_PREFIX)
-                    mangleValueParameter(builder, extensionReceiver, null)
+                    mangleValueParameter(extensionReceiver)
                 }
 
                 actualDescriptor.typeParameters.collectForMangler(builder, MangleConstant.TYPE_PARAMETERS) {
-                    mangleTypeParameter(this, it, it.index, null)
+                    mangleTypeParameter(it, it.index)
                 }
 
                 builder.append(actualDescriptor.name.asString())

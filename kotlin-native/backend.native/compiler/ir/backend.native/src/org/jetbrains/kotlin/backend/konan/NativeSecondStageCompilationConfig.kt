@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2022 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
  * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
  */
 
@@ -7,12 +7,14 @@ package org.jetbrains.kotlin.backend.konan
 
 import com.google.common.base.StandardSystemProperty
 import org.jetbrains.kotlin.analyzer.CompilationErrorException
+import llvm.LLVMRelocMode
 import org.jetbrains.kotlin.backend.common.linkage.partial.PartialLinkageDiagnostics
 import org.jetbrains.kotlin.backend.konan.ir.BridgesPolicy
 import org.jetbrains.kotlin.backend.konan.library.KlibDAG
 import org.jetbrains.kotlin.backend.konan.library.KlibDAGBuilder
 import org.jetbrains.kotlin.backend.konan.library.KlibDAGBuilder.Parameters
 import org.jetbrains.kotlin.backend.konan.library.deserialize
+import org.jetbrains.kotlin.backend.konan.llvm.LlvmTargetSpec
 import org.jetbrains.kotlin.backend.konan.objcexport.ObjCEntryPoints
 import org.jetbrains.kotlin.backend.konan.objcexport.readObjCEntryPoints
 import org.jetbrains.kotlin.backend.konan.serialization.PartialCacheInfo
@@ -41,6 +43,8 @@ import kotlin.io.path.Path
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
+private const val GENERIC_TARGET_CPU: String = "generic"
+
 class NativeSecondStageCompilationConfig(override val configuration: CompilerConfiguration) : NativeCompilationConfig {
     /**
      * Determine if we compile for iOS target with Mac ABI (Catalyst).
@@ -54,6 +58,60 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
             configuration.report(CliDiagnostics.KONAN_ARGUMENT_STRONG_WARNING, "macabi is only supported for iosArm64 target")
             false
         } else macabi
+    }
+
+    val llvmTargetTriple: String by lazy {
+        val configurables = platform.configurables
+        val triple = when {
+            configurables is AppleConfigurables -> platform.targetTriple.withOSVersion(configurables.osVersionMin)
+            else -> platform.targetTriple
+        }
+        triple.toString()
+    }
+
+    val llvmTargetSpec: LlvmTargetSpec by lazy {
+        val cpuModel: String = run {
+            val target = target
+            val configurables = platform.configurables
+            configurables.targetCpu ?: GENERIC_TARGET_CPU.also {
+                configuration.report(
+                        NativeBackendDiagnostics.LLVM_WARNING,
+                        "targetCpu for target $target was not set. Targeting `$GENERIC_TARGET_CPU` cpu."
+                )
+            }
+        }
+        val cpuFeatures: String = platform.configurables.targetCpuFeatures.orEmpty()
+        val relocMode: LLVMRelocMode = getCurrentRelocationModeFrom(platform.configurables).toLLVMRelocMode()
+        LlvmTargetSpec(
+                targetTriple = llvmTargetTriple,
+                cpuModel = cpuModel,
+                cpuFeatures = cpuFeatures,
+                relocMode = relocMode,
+        )
+    }
+
+    internal val linkerOutputKind: LinkerOutputKind by lazy {
+        when (produce) {
+            CompilerOutputKind.FRAMEWORK if produceStaticFramework -> LinkerOutputKind.STATIC_LIBRARY
+            CompilerOutputKind.FRAMEWORK if !produceStaticFramework -> LinkerOutputKind.DYNAMIC_LIBRARY
+            CompilerOutputKind.TEST_BUNDLE,
+            CompilerOutputKind.DYNAMIC_CACHE,
+            CompilerOutputKind.DYNAMIC -> LinkerOutputKind.DYNAMIC_LIBRARY
+            CompilerOutputKind.STATIC_CACHE,
+            CompilerOutputKind.STATIC -> LinkerOutputKind.STATIC_LIBRARY
+            CompilerOutputKind.PROGRAM -> run {
+                if (target.family == Family.ANDROID) {
+                    val configuration = configuration
+                    val androidProgramType = configuration[BinaryOptions.androidProgramType] ?: AndroidProgramType.Default
+                    return@run when (androidProgramType) {
+                        AndroidProgramType.Standalone -> LinkerOutputKind.EXECUTABLE
+                        AndroidProgramType.NativeActivity -> LinkerOutputKind.DYNAMIC_LIBRARY
+                    }
+                }
+                LinkerOutputKind.EXECUTABLE
+            }
+            else -> TODO("$produce should not reach native linker stage")
+        }
     }
 
     internal val distribution = run {
@@ -111,14 +169,24 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
                 onWarning = { message -> configuration.report(CliDiagnostics.KONAN_ARGUMENT_WARNING, message) },
         )
     }
+    private val defaultInstructionSelector by lazy {
+        resolveInstructionSelector(
+                requestedSelector = null,
+                target = target,
+                targetTriple = platform.targetTriple,
+                defaultSelectorName = platform.configurables.llvmInstructionSelector,
+                onWarning = { },
+        )
+    }
 
     // TODO: debug info generation mode and debug/release variant selection probably requires some refactoring.
     val debug: Boolean get() = configuration.debug
-    val lightDebug: Boolean = configuration[NativeConfigurationKeys.LIGHT_DEBUG]
-            ?: target.family.isAppleFamily // Default is true for Apple targets.
+    private val defaultLightDebug = target.family.isAppleFamily // Default is true for Apple targets.
+    val lightDebug: Boolean = configuration[NativeConfigurationKeys.LIGHT_DEBUG] ?: defaultLightDebug
     val generateDebugTrampoline = debug && configuration.generateDebugTrampoline
     val optimizationsEnabled = configuration.optimization
 
+    private val defaultSmallBinary = !debug && target.needSmallBinary()
     val smallBinary: Boolean = run {
         val explicit = configuration.get(BinaryOptions.smallBinary)
         if (debug) {
@@ -127,7 +195,7 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
             }
             return@run false
         }
-        explicit ?: target.needSmallBinary()
+        explicit ?: defaultSmallBinary
     }
     val inlineForPerformance get() = !debug && !smallBinary
 
@@ -376,8 +444,10 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
         configuration.get(BinaryOptions.preCodegenInlineThreshold) ?: 0U
     }
 
+    // Only supported for Apple targets.
+    private val defaultEnableDebugTransparentStepping get() = target.family.isAppleFamily
     val enableDebugTransparentStepping: Boolean
-        get() = target.family.isAppleFamily && (configuration.get(BinaryOptions.enableDebugTransparentStepping) ?: true)
+        get() = defaultEnableDebugTransparentStepping && (configuration.get(BinaryOptions.enableDebugTransparentStepping) ?: true)
 
     private val defaultLatin1Strings = false
     val latin1Strings: Boolean
@@ -391,10 +461,7 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
         get() = configuration.get(BinaryOptions.batchedCacheBuild) ?: true
 
     init {
-        // NB: producing LIBRARY is enabled on any combination of hosts/targets
-        if (produce != CompilerOutputKind.LIBRARY && !platformManager.isEnabled(target)) {
-            error("Target ${target.visibleName} is not available for output kind '${produce}' on the ${HostManager.hostName} host")
-        }
+        platformManager.checkCanProduce(produce, target)
     }
 
     val platform by lazy {
@@ -406,6 +473,12 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
     }
 
     internal val clang by lazy { platform.clang }
+
+    val compileCStubsWithTargetSysRoot: Boolean
+        get() = configuration.get(BinaryOptions.compileCStubsWithTargetSysRoot) ?: false
+
+    internal val clangForCStubs: ClangArgs
+        get() = if (compileCStubsWithTargetSysRoot) clang else platform.clangForCStubs
 
     internal val produceStaticFramework get() = configuration.staticFramework
 
@@ -491,10 +564,11 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
     val enableReleaseBinaryCache: Boolean
         get() = configuration.get(BinaryOptions.enableReleaseBinaryCache) ?: false
 
+    // Intentionally optimize in debug mode only. See `RuntimeLinkageStrategy`.
+    private val defaultRuntimeLinkageStrategy
+        get() = if (debug) RuntimeLinkageStrategy.Optimize else RuntimeLinkageStrategy.Raw
     internal val runtimeLinkageStrategy: RuntimeLinkageStrategy by lazy {
-        // Intentionally optimize in debug mode only. See `RuntimeLinkageStrategy`.
-        val defaultStrategy = if (debug) RuntimeLinkageStrategy.Optimize else RuntimeLinkageStrategy.Raw
-        configuration.get(BinaryOptions.linkRuntime) ?: defaultStrategy
+        configuration.get(BinaryOptions.linkRuntime) ?: defaultRuntimeLinkageStrategy
     }
 
     override val manifestProperties: Properties? = configuration.konanManifestAddend?.let {
@@ -545,78 +619,64 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
     // By default use the new C++ passes.
     val runLLVMPassesInCompiler = configuration.get(BinaryOptions.runLLVMPassesInCompiler) ?: false
 
-    private fun StringBuilder.appendCommonCacheFlavor() {
-        append(target.toString())
-        if (debug) append("-g")
-        if (optimizationsEnabled) append("-opt")
-        append("STATIC")
-
-        if (perFileCacheForStdlib != defaultPerFileCacheForStdlib)
-            append("-stdlib_cache${if (perFileCacheForStdlib) "PERFILE" else "MONOLITHIC"}")
-        if (propertyLazyInitialization != defaultPropertyLazyInitialization)
-            append("-lazy_init${if (propertyLazyInitialization) "ENABLE" else "DISABLE"}")
-        if (sanitizer != null)
-            append("-sanitizer${sanitizer.name}")
-        if (checkStateAtExternalCalls)
-            append("-check_state_at_external_calls")
-        if (stackProtectorMode != StackProtectorMode.NO)
-            append("-stack_protector${stackProtectorMode.name}")
-        if (genericSafeCasts != defaultGenericSafeCasts)
-            append("-generic_safe_casts${if (genericSafeCasts) "ENABLE" else "DISABLE"}")
-        if (!canonicalizeNaNsInEquality)
-            append("-canonicalize_nans_in_equalityDISABLE")
-        // Ideally, we would like to use targetTriple instead, but this requires a lot of changes in our test infrastructure.
-        if (macabi) {
-            append("-macabi")
-        }
-        if (cCallMode != defaultCCallMode)
-            append("-ccall_mode${cCallMode.name}")
-        if (latin1Strings != defaultLatin1Strings)
-            append("-latin1_strings${if (latin1Strings) "ENABLE" else "DISABLE"}")
-        if (assertsEnabled != defaultAsserts)
-            append("-asserts${if (assertsEnabled) "ENABLE" else "DISABLE"}")
+    /**
+     * The options passed to the cache builds, which also make up the cache flavor. [CacheBuildOptions] checks that each option
+     * affecting the cache flavor is declared here. Every option is declared with its resulting and default values; the options
+     * which are only propagated to the cache builds are passed as is and don't change the cache flavor.
+     */
+    internal val cacheBuildOptions = CacheBuildOptions(configuration, target, debug, optimizationsEnabled) {
+        option(BinaryOptions.perFileCacheForStdlib, perFileCacheForStdlib, defaultPerFileCacheForStdlib)
+        option(NativeConfigurationKeys.PROPERTY_LAZY_INITIALIZATION, propertyLazyInitialization, defaultPropertyLazyInitialization)
+        option(BinaryOptions.sanitizer, sanitizer, default = null)
+        option(BinaryOptions.checkStateAtExternalCalls, checkStateAtExternalCalls, default = false)
+        option(BinaryOptions.stackProtector, stackProtectorMode, StackProtectorMode.NO)
+        option(BinaryOptions.genericSafeCasts, genericSafeCasts, defaultGenericSafeCasts)
+        option(BinaryOptions.canonicalizeNaNsInEquality, canonicalizeNaNsInEquality, default = true)
+        option(BinaryOptions.macabi, macabi, default = false)
+        option(BinaryOptions.cCallMode, cCallMode, defaultCCallMode)
+        option(BinaryOptions.latin1Strings, latin1Strings, defaultLatin1Strings)
+        option(NativeConfigurationKeys.ENABLE_ASSERTIONS, assertsEnabled, defaultAsserts)
+        option(NativeConfigurationKeys.DEBUG_INFO_VERSION, configuration.debugInfoVersion ?: 1, default = 1)
+        // The location debug info is generated anyway with the full debug info.
+        option(NativeConfigurationKeys.LIGHT_DEBUG, lightDebug.takeIf { !debug }, defaultLightDebug)
+        option(NativeConfigurationKeys.GENERATE_DEBUG_TRAMPOLINE, generateDebugTrampoline, default = false)
+        option(BinaryOptions.enableDebugTransparentStepping, enableDebugTransparentStepping, defaultEnableDebugTransparentStepping)
+        option(BinaryOptions.smallBinary, smallBinary, defaultSmallBinary)
+        option(BinaryOptions.packFields, packFields, default = true)
+        // The specified value is used as is: the resulting one only differs by reporting a warning.
+        option(
+                BinaryOptions.escapeAnalysisPropagateExiledToHeapObjects,
+                configuration.get(BinaryOptions.escapeAnalysisPropagateExiledToHeapObjects),
+                default = true,
+        )
+        option(BinaryOptions.runLLVMPassesInCompiler, runLLVMPassesInCompiler, default = false)
+        option(NativeConfigurationKeys.LLVM_MODULE_PASSES, llvmModulePasses, default = null)
+        option(NativeConfigurationKeys.LLVM_LTO_PASSES, llvmLTOPasses, default = null)
+        option(NativeConfigurationKeys.INSTRUCTION_SELECTOR, instructionSelector, defaultInstructionSelector)
+        // The empty list means the options aren't overridden.
+        option(NativeConfigurationKeys.OVERRIDE_CLANG_OPTIONS, configuration.overrideClangOptions.takeIf { it.isNotEmpty() }, default = null)
+        option(BinaryOptions.swiftExport, swiftExport, default = false)
+        option(BinaryOptions.stripDebugInfoFromNativeLibs, !useDebugInfoInNativeLibs, default = true)
+        option(NativeConfigurationKeys.ALLOCATION_MODE, allocationMode, defaultAllocationMode)
+        option(NativeConfigurationKeys.RUNTIME_FILE, configuration.runtimeFile, default = null)
+        option(BinaryOptions.linkRuntime, runtimeLinkageStrategy, defaultRuntimeLinkageStrategy)
+        option(BinaryOptions.gc, gc, defaultGC)
+        option(BinaryOptions.gcSchedulerType, gcSchedulerType, defaultGCSchedulerType)
+        option(BinaryOptions.runtimeAssertionsMode, runtimeAssertsMode, RuntimeAssertsMode.IGNORE)
+        option(BinaryOptions.disableMmap, disableMmap, defaultDisableMmap)
+        option(BinaryOptions.gcMarkSingleThreaded, gcMarkSingleThreaded, defaultGcMarkSingleThreaded)
+        option(BinaryOptions.fixedBlockPageSize, fixedBlockPageSize, defaultFixedBlockPageSize)
+        option(BinaryOptions.pagedAllocator, pagedAllocator, defaultPagedAllocator)
+        option(BinaryOptions.concurrentWeakSweep, concurrentWeakSweep, defaultConcurrentWeakSweep)
+        // Only whether the crash dumps are enabled matters for the caches, the location is used by the final binary.
+        option(BinaryOptions.minidumpLocation, minidumpLocation, default = null) { "enabled" }
+        // Only whether the logging is enabled matters for the caches, the levels are used by the final binary.
+        option(NativeConfigurationKeys.RUNTIME_LOGS, configuration.runtimeLogs, default = null) { "enabled" }
     }
 
-    private val systemCacheFlavorString = buildString {
-        // Note: when appending a new flavor into the cache, be sure to update
-        // [CompilerConfiguration.setupCommonOptionsForCaches] if needed.
+    private val systemCacheFlavorString = cacheBuildOptions.flavor("system") { it.affectsSystemFlavor }
 
-        appendCommonCacheFlavor()
-        append("-system")
-
-        if (useDebugInfoInNativeLibs)
-            append("-runtime_debug")
-        if (allocationMode != defaultAllocationMode)
-            append("-allocator${allocationMode.name}")
-        if (gc != defaultGC)
-            append("-gc${gc.shortcut}")
-        if (gcSchedulerType != defaultGCSchedulerType)
-            append("-gc_scheduler${gcSchedulerType.name}")
-        if (runtimeAssertsMode != RuntimeAssertsMode.IGNORE)
-            append("-runtime_asserts${runtimeAssertsMode.name}")
-        if (disableMmap != defaultDisableMmap)
-            append("-disable_mmap${if (disableMmap) "TRUE" else "FALSE"}")
-        if (gcMarkSingleThreaded != defaultGcMarkSingleThreaded)
-            append("-gc_mark_single_threaded${if (gcMarkSingleThreaded) "TRUE" else "FALSE"}")
-        if (fixedBlockPageSize != defaultFixedBlockPageSize)
-            append("-fixed_block_page_size$fixedBlockPageSize")
-        if (pagedAllocator != defaultPagedAllocator)
-            append("-paged_allocator${if (pagedAllocator) "TRUE" else "FALSE"}")
-        if (concurrentWeakSweep != defaultConcurrentWeakSweep)
-            append("-concurrent_weak_sweep${if (concurrentWeakSweep) "TRUE" else "FALSE"}")
-        if (minidumpLocation != null)
-            append("-with_crash_dumps")
-        if (runtimeLogsEnabled)
-            append("-runtime_logs_enabled")
-    }
-
-    private val userCacheFlavorString = buildString {
-        appendCommonCacheFlavor()
-        append("-user")
-        append("-pl")
-        if (swiftExport)
-            append("-swift_export")
-    }
+    private val userCacheFlavorString = cacheBuildOptions.flavor("user-pl") { it.affectsUserFlavor }
 
     internal val systemCacheDirectory = Path(distribution.systemCacheRootDirectory.absolutePath).resolve(systemCacheFlavorString)
 
@@ -636,8 +696,7 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
 
     internal val ignoreCacheReason = when {
         optimizationsEnabled && !enableReleaseBinaryCache -> "with global optimizations"
-        forceNativeThreadStateForFunctions != defaultForceNativeThreadStateForFunctions -> "with non-default forceNativeThreadStateForFunctions"
-        else -> null
+        else -> configuration.findOptionIncompatibleWithCaches()?.let { "with $it" }
     }
 
     internal var cacheSupport: CacheSupport = createCacheSupport()
@@ -667,6 +726,17 @@ class NativeSecondStageCompilationConfig(override val configuration: CompilerCon
 
     internal val producePerFileCache
         get() = configuration.makePerFileCache
+
+    /**
+     * Emit object files from the in-memory LLVM module with the in-process code generator,
+     * instead of serializing bitcode and compiling it with an external clang process.
+     *
+     * Inherited by the cache compilations spawned from this one (see
+     * `org.jetbrains.kotlin.config.keys.generator.NativeConfigurationKeysContainer`.IN_PROCESS_OBJ_EMISSION cache policy),
+     * so that dependency caches are emitted the same way as the final binary.
+     */
+    internal val inProcessObjEmission: Boolean
+        get() = configuration.inProcessObjEmission
 
     private val implicitModuleName: String
         get() = cacheSupport.librariesToCache.values.singleOrNull()?.let {
@@ -762,11 +832,24 @@ private fun String.isRelease(): Boolean {
     return metaString.isEmpty() && build.isEmpty()
 }
 
+internal fun NativeSecondStageCompilationConfig.getCurrentRelocationModeFrom(flags: RelocationModeFlags): RelocationModeFlags.Mode =
+        when (linkerOutputKind) {
+            LinkerOutputKind.DYNAMIC_LIBRARY -> flags.dynamicLibraryRelocationMode
+            LinkerOutputKind.STATIC_LIBRARY -> flags.staticLibraryRelocationMode
+            LinkerOutputKind.EXECUTABLE -> flags.executableRelocationMode
+        }
+
+private fun RelocationModeFlags.Mode.toLLVMRelocMode() = when (this) {
+    RelocationModeFlags.Mode.PIC -> LLVMRelocMode.LLVMRelocPIC
+    RelocationModeFlags.Mode.STATIC -> LLVMRelocMode.LLVMRelocStatic
+    RelocationModeFlags.Mode.DEFAULT -> LLVMRelocMode.LLVMRelocDefault
+}
+
 /**
- * GlobalISel is only supported on 64-bit AArch64 targets (excluding ILP32 ABIs such as `arm64_32` on `watchos_arm64`).
+ * Must stay in sync with `isGlobalISelSupported` in `CAPIExtensions.cpp`.
  */
-internal fun isGlobalISelSupported(target: KonanTarget, targetTriple: TargetTriple): Boolean =
-        target.architecture == Architecture.ARM64 && targetTriple.architecture != "arm64_32"
+internal fun KonanTarget.isGlobalISelSupportedWith(targetTriple: TargetTriple): Boolean =
+        architecture == Architecture.ARM64 && targetTriple.architecture != "arm64_32"
 
 internal fun resolveInstructionSelector(
         requestedSelector: LlvmInstructionSelector?,
@@ -780,7 +863,7 @@ internal fun resolveInstructionSelector(
                 LlvmInstructionSelector.fromStringOrNull(selectorName)
                         ?: error("Unknown 'llvmInstructionSelector' value in konan.properties for target $target: $selectorName")
             } ?: error("Instruction selector cannot be null")
-    if (selector == LlvmInstructionSelector.GLOBAL_ISEL && !isGlobalISelSupported(target, targetTriple)) {
+    if (selector == LlvmInstructionSelector.GLOBAL_ISEL && !target.isGlobalISelSupportedWith(targetTriple)) {
         onWarning("GlobalISel is not supported for target '$target'. Falling back to SelectionDAG.")
         return LlvmInstructionSelector.SELECTION_DAG
     }

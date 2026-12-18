@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.documentation
 
+import kotlinx.serialization.builtins.ListSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -188,10 +189,10 @@ class KdJsonTest {
         )
 
         val json = KdJson.encodeToString(KdBundle.serializer(), bundle)
-        val decoded = KdJson.decodeFromString(KdBundle.serializer(), json)
+        val (schemaVersion, fragments, expectActualMappings) = KdJson.decodeFromString(KdBundle.serializer(), json)
 
-        assertEquals(bundle.schemaVersion, decoded.schemaVersion)
-        val decodedFragment = decoded.fragments.single()
+        assertEquals(bundle.schemaVersion, schemaVersion)
+        val decodedFragment = fragments.single()
         assertEquals(fragment.elements.keys, decodedFragment.elements.keys)
         assertIs<KdClass>(decodedFragment.elements.getValue(classId))
         assertIs<KdFunction>(decodedFragment.elements.getValue(functionId))
@@ -202,11 +203,88 @@ class KdJsonTest {
         assertIs<KdRefinedElement>(decodedFragment.elements.getValue(refinedId))
         assertIs<KdInheritedMember>(decodedFragment.elements.getValue(inheritedId))
         assertEquals(classId, (decodedFragment.elements.getValue(inheritedId) as KdInheritedMember).originalId)
-        assertEquals(bundle.expectActualMappings, decoded.expectActualMappings)
+        assertEquals(bundle.expectActualMappings, expectActualMappings)
 
         val decodedFunction = decodedFragment.elements.getValue(functionId) as KdFunction
         val decodedDefaultValue = decodedFunction.valueParameters.single().defaultValueExpression
         assertIs<KdDefaultValueExpression.Defined>(decodedDefaultValue)
         assertEquals("8192", decodedDefaultValue.expression.text)
+    }
+
+    @Test
+    fun `documentation with raw markdown, links, tags and samples round-trips through JSON`() {
+        val linkTargetId = KdElementId("kotlin/String")
+        val content = listOf(
+            KdDocumentationNode.Markdown("First sentence with link "),
+            KdDocumentationNode.Link(
+                target = KdDocumentationLinkTarget.Element(linkTargetId),
+                label = listOf(KdDocumentationNode.Markdown("String")),
+            ),
+            KdDocumentationNode.Markdown(" and `xxx`.\n"),
+            KdDocumentationNode.Html(""" <iframe src="https://example.com"></iframe> """),
+            KdDocumentationNode.Tag(
+                name = "code",
+                subject = null,
+                content = listOf(KdDocumentationNode.Text("create(\"John\")")),
+            ),
+            KdDocumentationNode.Tag(name = "inheritDoc", subject = null),
+            KdDocumentationNode.Tag(
+                name = "value",
+                subject = null,
+                content = listOf(KdDocumentationNode.Text("#count")),
+            ),
+            KdDocumentationNode.Sample(language = "kotlin", text = "val x = 1"),
+        )
+        val tags = listOf(
+            KdDocumentationNode.Tag(
+                name = "throws",
+                subject = linkTargetId,
+                content = listOf(
+                    KdDocumentationNode.Markdown("of type "),
+                    KdDocumentationNode.Link(
+                        target = KdDocumentationLinkTarget.Element(linkTargetId),
+                    ),
+                ),
+            ),
+            KdDocumentationNode.Tag(
+                name = "return",
+                subject = null,
+                content = listOf(KdDocumentationNode.Markdown("a new instance")),
+            ),
+            KdDocumentationNode.Tag(
+                name = "see",
+                subject = linkTargetId,
+                content = listOf(KdDocumentationNode.Markdown("the string type")),
+            ),
+        )
+
+        val contentJson = KdJson.encodeToString(ListSerializer(KdDocumentationNode.serializer()), content)
+        val decodedContent = KdJson.decodeFromString(ListSerializer(KdDocumentationNode.serializer()), contentJson)
+        val tagsJson = KdJson.encodeToString(ListSerializer(KdDocumentationNode.Tag.serializer()), tags)
+        val decodedTags = KdJson.decodeFromString(ListSerializer(KdDocumentationNode.Tag.serializer()), tagsJson)
+
+        assertEquals("First sentence with link ", assertIs<KdDocumentationNode.Markdown>(decodedContent[0]).content)
+        val link = assertIs<KdDocumentationNode.Link>(decodedContent[1])
+        assertEquals(linkTargetId, assertIs<KdDocumentationLinkTarget.Element>(link.target).elementId)
+        assertIs<KdDocumentationNode.Markdown>(link.label.single())
+        assertIs<KdDocumentationNode.Html>(decodedContent[3])
+        val codeTag = assertIs<KdDocumentationNode.Tag>(decodedContent[4])
+        assertEquals("code", codeTag.name)
+        assertEquals("create(\"John\")", assertIs<KdDocumentationNode.Text>(codeTag.content.single()).content)
+        assertEquals("inheritDoc", assertIs<KdDocumentationNode.Tag>(decodedContent[5]).name)
+        val valueTag = assertIs<KdDocumentationNode.Tag>(decodedContent[6])
+        assertEquals("#count", assertIs<KdDocumentationNode.Text>(valueTag.content.single()).content)
+        val sample = assertIs<KdDocumentationNode.Sample>(decodedContent[7])
+        assertEquals("kotlin", sample.language)
+        assertEquals("val x = 1", sample.text)
+
+        val throwsTag = decodedTags.single { it.name == "throws" }
+        assertEquals(linkTargetId, throwsTag.subject)
+        assertIs<KdDocumentationNode.Markdown>(throwsTag.content[0])
+        assertIs<KdDocumentationNode.Link>(throwsTag.content[1])
+        val returnTag = decodedTags.single { it.name == "return" }
+        assertEquals("a new instance", assertIs<KdDocumentationNode.Markdown>(returnTag.content.single()).content)
+        val seeTag = decodedTags.single { it.name == "see" }
+        assertEquals(linkTargetId, seeTag.subject)
     }
 }

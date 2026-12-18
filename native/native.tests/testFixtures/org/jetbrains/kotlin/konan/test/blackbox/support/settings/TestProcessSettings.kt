@@ -256,15 +256,7 @@ sealed class CacheMode {
     }
 
     enum class Alias {
-        NO, STATIC_ONLY_DIST, STATIC_EVERYWHERE, INCREMENTAL_PER_FILE, STATIC_USE_HEADERS_EVERYWHERE,
-
-        /**
-         * Temporary fallback for CI configurations which still pass `cacheMode=STATIC_PER_FILE_EVERYWHERE`
-         * to the test builds;
-         * Behaves exactly as [INCREMENTAL_PER_FILE].
-         * Should be reverted once all STATIC_PER_FILE_EVERYWHERE CI configurations are removed.
-         */
-        STATIC_PER_FILE_EVERYWHERE
+        NO, STATIC_ONLY_DIST, STATIC_EVERYWHERE, INCREMENTAL_PER_FILE, STATIC_USE_HEADERS_EVERYWHERE
     }
 
     companion object {
@@ -295,11 +287,11 @@ sealed class CacheMode {
             if (debuggable) append("-g")
             if (optimized) append("-opt")
             append(cacheKind)
-            if (sanitizer != null) append("-sanitizer$sanitizer")
-            if (checkStateAtExternalCalls) append("-check_state_at_external_calls")
-            if (stackProtector != null) append("-stack_protector$stackProtector")
             append("-user")
             append("-pl")
+            if (sanitizer != null) append("-sanitizer=$sanitizer")
+            if (checkStateAtExternalCalls) append("-checkStateAtExternalCalls=true")
+            if (stackProtector != null) append("-stackProtector=$stackProtector")
         }
     }
 }

@@ -21,5 +21,6 @@ data class KdModule(
 
     /** Java-only, for now. */
     val annotations: List<KdAnnotation>,
-    val documentation: KdDocumentation = KdDocumentation.EMPTY,
+    val documentation: List<KdDocumentationNode> = emptyList(),
+    val tags: List<KdDocumentationNode.Tag> = emptyList(),
 ) : KdElement()

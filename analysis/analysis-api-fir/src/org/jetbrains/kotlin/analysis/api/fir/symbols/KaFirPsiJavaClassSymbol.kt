@@ -7,7 +7,6 @@ package org.jetbrains.kotlin.analysis.api.fir.symbols
 
 import com.intellij.psi.PsiClass
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationList
-import org.jetbrains.kotlin.analysis.api.base.KaContextReceiver
 import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
 import org.jetbrains.kotlin.analysis.api.fir.annotations.KaFirAnnotationListForDeclaration
 import org.jetbrains.kotlin.analysis.api.fir.annotations.KaFirEmptyAnnotationList
@@ -132,13 +131,12 @@ internal class KaFirPsiJavaClassSymbol private constructor(
     override val isData: Boolean get() = entryPointImplementation { false }
     override val isInline: Boolean get() = entryPointImplementation { false }
     override val isValue: Boolean get() = entryPointImplementation { false }
+    override val isRichError: Boolean get() = entryPointImplementation { false }
     override val isExternal: Boolean get() = entryPointImplementation { false }
     override val isActual: Boolean get() = entryPointImplementation { false }
     override val isExpect: Boolean get() = entryPointImplementation { false }
 
     override val companionObject: KaNamedClassSymbol? get() = entryPointImplementation { null }
-
-    override val contextReceivers: List<KaContextReceiver> get() = entryPointImplementation { emptyList() }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Slow Operations (requiring access to the underlying FIR class symbol)

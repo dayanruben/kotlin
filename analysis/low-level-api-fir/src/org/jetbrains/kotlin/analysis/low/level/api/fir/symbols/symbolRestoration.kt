@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.analysis.low.level.api.fir.api.LLResolutionFacade
 import org.jetbrains.kotlin.analysis.low.level.api.fir.api.getResolutionFacade
 import org.jetbrains.kotlin.analysis.low.level.api.fir.sessions.LLFirResolvableModuleSession
 import org.jetbrains.kotlin.analysis.low.level.api.fir.sessions.LLFirSession
+import org.jetbrains.kotlin.analysis.low.level.api.fir.symbols.id.checkDeclarationSymbolIdRestoration
 import org.jetbrains.kotlin.analysis.low.level.api.fir.util.findCompiledFirSymbol
 import org.jetbrains.kotlin.analysis.low.level.api.fir.util.findSourceNonLocalFirSymbol
 import org.jetbrains.kotlin.analysis.low.level.api.fir.util.nonLocalContainerForFirLookup
@@ -24,7 +25,8 @@ import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 /**
  * Whether [restoreSymbol] can restore the symbol of a declaration with this [PsiElement] as its source.
  *
- * The supported PSI elements must be kept in sync with the cases handled by [restoreSymbol].
+ * The supported PSI elements must be kept in sync with the cases handled by [restoreSymbol]. [checkDeclarationSymbolIdRestoration]
+ * partially covers this in tests.
  */
 internal val PsiElement.isSymbolRestorationSupported: Boolean
     get() = when (this) {
@@ -71,12 +73,18 @@ internal fun LLFirSession.restoreSymbol(psi: PsiElement): FirBasedSymbol<*> {
 }
 
 private fun LLFirSession.restoreDeclarationSymbol(declaration: KtDeclaration): FirBasedSymbol<*> {
-    if (declaration.containingKtFile.isCompiled) {
+    // Restoration has to find the symbol in the same way as the session originally created it. `LLResolutionFacade.resolveToFirSymbol`
+    // decides by the module's resolution strategy, which depends on the use-site module. The session already reflects this decision: a
+    // resolvable session builds raw FIR from its files, even from compiled files when a binary library is the use-site module, while a
+    // binary session deserializes the symbols of compiled declarations. So we decide by the session and not by the file.
+    //
+    // Binary sessions don't create source-based symbol IDs yet (KT-87714), so they currently don't restore any symbols.
+    if (this !is LLFirResolvableModuleSession) {
         return findCompiledFirSymbol(declaration)
     }
 
     if (declaration.nonLocalContainerForFirLookup == declaration) {
-        return resolvableSession(declaration).findSourceNonLocalFirSymbol(declaration)
+        return findSourceNonLocalFirSymbol(declaration)
     }
 
     // Local declarations require body resolution of their non-local container, which is only available through the resolution facade.

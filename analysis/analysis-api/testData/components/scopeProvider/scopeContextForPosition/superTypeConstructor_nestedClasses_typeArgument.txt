@@ -16,7 +16,6 @@ scopes:
         classId: test/BaseInterface
         classKind: INTERFACE
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -24,6 +23,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: ABSTRACT
@@ -45,7 +45,6 @@ scopes:
         classId: test/Base
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -53,6 +52,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: OPEN
@@ -91,7 +91,6 @@ scopes:
         classId: test/Child
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -99,6 +98,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: FINAL

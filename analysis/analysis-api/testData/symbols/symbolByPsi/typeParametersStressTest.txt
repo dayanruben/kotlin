@@ -29,7 +29,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /topLevelFunction
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -123,7 +122,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     isActual: false
     isCompanion: false
     isDelegated: false
@@ -152,13 +150,11 @@ KaKotlinPropertySymbol:
     importableFqName: null
   callableId: /topLevelProperty
   contextParameters: []
-  contextReceivers: []
   getter: KaPropertyGetterSymbol:
     anchorPsi: KtPropertyAccessor
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     hasStableParameterNames: true
     isActual: false
     isCompanion: false
@@ -178,7 +174,6 @@ KaKotlinPropertySymbol:
       annotations: []
       callableId: null
       contextParameters: []
-      contextReceivers: []
       isActual: false
       isCompanion: false
       isDelegated: false
@@ -243,7 +238,6 @@ KaKotlinPropertySymbol:
     annotations: []
     callableId: null
     contextParameters: []
-    contextReceivers: []
     isActual: false
     isCompanion: false
     isDelegated: false
@@ -355,7 +349,6 @@ KaConstructorSymbol:
   callableId: null
   containingClassId: TopLevelClass
   contextParameters: []
-  contextReceivers: []
   hasStableParameterNames: true
   isActual: false
   isCompanion: false
@@ -432,7 +425,6 @@ KaConstructorSymbol:
       annotations: []
       callableId: null
       contextParameters: []
-      contextReceivers: []
       hasDeclaredDefaultValue: false
       hasDefaultValue: false
       isActual: false
@@ -583,7 +575,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: null
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -678,7 +669,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -686,6 +676,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -734,7 +725,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -742,6 +732,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: LOCAL
   modality: FINAL
@@ -789,7 +780,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: null
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -854,7 +844,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /TopLevelClass.NestedClass.nestedFunction
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -928,7 +917,6 @@ KaNamedClassSymbol:
   classId: TopLevelClass.NestedClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -936,6 +924,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -1088,7 +1077,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: null
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -1183,7 +1171,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1191,6 +1178,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -1239,7 +1227,6 @@ KaNamedClassSymbol:
   classId: null
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1247,6 +1234,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: LOCAL
   modality: FINAL
@@ -1294,7 +1282,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: null
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -1359,7 +1346,6 @@ KaLocalVariableSymbol:
   annotations: []
   callableId: null
   contextParameters: []
-  contextReceivers: []
   isActual: false
   isCompanion: false
   isDelegated: false
@@ -1392,7 +1378,6 @@ KaNamedFunctionSymbol:
   annotations: []
   callableId: /TopLevelClass.InnerClass.nestedFunction
   contextParameters: []
-  contextReceivers: []
   contractEffects: []
   hasStableParameterNames: true
   isActual: false
@@ -1466,7 +1451,6 @@ KaNamedClassSymbol:
   classId: TopLevelClass.InnerClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1474,6 +1458,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: true
+  isRichError: false
   isValue: false
   location: CLASS
   modality: FINAL
@@ -1522,7 +1507,6 @@ KaNamedClassSymbol:
   classId: TopLevelClass
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -1530,6 +1514,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: FINAL

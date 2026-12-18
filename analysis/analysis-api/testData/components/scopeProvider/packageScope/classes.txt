@@ -4,7 +4,6 @@ KaNamedClassSymbol:
   classId: test/A
   classKind: CLASS
   companionObject: KaNamedClassSymbol(test/A.Companion)
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -12,6 +11,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: ABSTRACT
@@ -39,7 +39,6 @@ KaNamedClassSymbol:
   classId: test/InternalA
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -47,6 +46,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: ABSTRACT
@@ -74,7 +74,6 @@ KaNamedClassSymbol:
   classId: test/PrivateA
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -82,6 +81,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: ABSTRACT
@@ -109,7 +109,6 @@ KaNamedClassSymbol:
   classId: test/B
   classKind: CLASS
   companionObject: KaNamedClassSymbol(test/B.Companion)
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -117,6 +116,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: FINAL
@@ -144,7 +144,6 @@ KaNamedClassSymbol:
   classId: test/InternalB
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -152,6 +151,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: FINAL
@@ -179,7 +179,6 @@ KaNamedClassSymbol:
   classId: test/PrivateB
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -187,6 +186,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: false
   isInner: false
+  isRichError: false
   isValue: false
   location: TOP_LEVEL
   modality: FINAL

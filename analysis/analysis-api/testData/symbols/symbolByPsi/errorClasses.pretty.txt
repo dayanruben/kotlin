@@ -1,0 +1,5 @@
+error class NotFound(id: kotlin.Int) {
+  val id: kotlin.Int
+}
+
+error object AccessDenied

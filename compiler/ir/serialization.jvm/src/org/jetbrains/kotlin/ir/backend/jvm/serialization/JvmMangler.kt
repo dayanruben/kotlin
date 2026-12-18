@@ -18,22 +18,21 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.load.java.JvmAnnotationNames
 
-object JvmIrMangler : BaseJvmIrMangler()
-open class BaseJvmIrMangler : IrBasedKotlinManglerImpl() {
+object JvmIrMangler : IrBasedKotlinManglerImpl() {
     private class JvmIrExportChecker(compatibleMode: Boolean) : IrExportCheckerVisitor(compatibleMode) {
         override fun IrDeclaration.isPlatformSpecificExported() = false
     }
 
-    open class JvmIrManglerComputer(builder: StringBuilder, mode: MangleMode, compatibleMode: Boolean, useEffectiveTypeVariances: Boolean = false) :
+    class JvmIrManglerComputer(builder: StringBuilder, mode: MangleMode, compatibleMode: Boolean, useEffectiveTypeVariances: Boolean = false) :
         IrMangleComputer(builder, mode, compatibleMode, useEffectiveTypeVariances = useEffectiveTypeVariances) {
         override fun copy(newMode: MangleMode): IrMangleComputer =
             JvmIrManglerComputer(builder, newMode, compatibleMode)
 
         override fun addReturnTypeSpecialCase(function: IrFunction): Boolean = true
 
-        override fun mangleTypePlatformSpecific(type: IrType, tBuilder: StringBuilder) {
+        override fun mangleTypePlatformSpecific(type: IrType) {
             if (type.hasAnnotation(JvmAnnotationNames.ENHANCED_NULLABILITY_ANNOTATION)) {
-                tBuilder.append(MangleConstant.ENHANCED_NULLABILITY_MARK)
+                builder.append(MangleConstant.ENHANCED_NULLABILITY_MARK)
             }
         }
     }

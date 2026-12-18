@@ -747,9 +747,27 @@ public class CliTestGenerated extends AbstractCliTest {
     }
 
     @Test
+    @TestMetadata("strongWarningsWithWarningLevelAndCompilationError.args")
+    public void testStrongWarningsWithWarningLevelAndCompilationError() {
+      run("strongWarningsWithWarningLevelAndCompilationError.args");
+    }
+
+    @Test
+    @TestMetadata("unknownExtraFlagWithCompilationError.args")
+    public void testUnknownExtraFlagWithCompilationError() {
+      run("unknownExtraFlagWithCompilationError.args");
+    }
+
+    @Test
     @TestMetadata("unknownExtraFlagWithWerror.args")
     public void testUnknownExtraFlagWithWerror() {
       run("unknownExtraFlagWithWerror.args");
+    }
+
+    @Test
+    @TestMetadata("unknownExtraFlagWithWerrorAndCompilationError.args")
+    public void testUnknownExtraFlagWithWerrorAndCompilationError() {
+      run("unknownExtraFlagWithWerrorAndCompilationError.args");
     }
 
     @Test
@@ -1745,6 +1763,12 @@ public class CliTestGenerated extends AbstractCliTest {
     }
 
     @Test
+    @TestMetadata("constructorOfClassWithContextReceivers.args")
+    public void testConstructorOfClassWithContextReceivers() {
+      run("constructorOfClassWithContextReceivers.args");
+    }
+
+    @Test
     @TestMetadata("contextParameters.args")
     public void testContextParameters() {
       run("contextParameters.args");
@@ -1898,6 +1922,12 @@ public class CliTestGenerated extends AbstractCliTest {
     @TestMetadata("globalWarningSuppression_correct.args")
     public void testGlobalWarningSuppression_correct() {
       run("globalWarningSuppression_correct.args");
+    }
+
+    @Test
+    @TestMetadata("globalWarningSuppression_errorSeverityChangedDisabled.args")
+    public void testGlobalWarningSuppression_errorSeverityChangedDisabled() {
+      run("globalWarningSuppression_errorSeverityChangedDisabled.args");
     }
 
     @Test

@@ -2,7 +2,6 @@
  * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.jetbrains.kotlin.testFederation.Domain.AnalysisApi
 import org.jetbrains.kotlin.testFederation.testFederation
 
@@ -21,27 +20,6 @@ kotlin {
             "kotlin.RequiresOptIn",
             "org.jetbrains.dokka.InternalDokkaApi",
         )
-    }
-}
-
-// This module was written against a stable Kotlin release and relies on plain component1()/component2()
-// destructuring semantics. Override the repo-wide "-Xname-based-destructuring=complete" (set in
-// common-configuration.gradle.kts) back down to "only-syntax" so short-form destructuring by variable
-// name doesn't change behavior here. Registered after the `plugins {}` block applies common-configuration,
-// so this action runs after (and therefore overrides) the one added there.
-//
-// It also disables "ErrorAboutDataClassCopyVisibilityChange", another language-version-2.5 deprecation-phase-2
-// diagnostic that turns pre-existing data classes with non-public constructors (copied as-is from this
-// module's original codebase) from a warning into a compile error.
-//
-// Finally, this module's vendored source carries pre-existing warnings (deprecated stdlib calls, etc.)
-// that predate this migration and are out of scope to fix here, so all-warnings-as-errors is turned off
-// for this module only (common-configuration otherwise enables it repo-wide).
-tasks.withType<KotlinCompilationTask<*>>().configureEach {
-    compilerOptions {
-        freeCompilerArgs.add("-Xname-based-destructuring=only-syntax")
-        freeCompilerArgs.add("-XXLanguage:-ErrorAboutDataClassCopyVisibilityChange")
-        allWarningsAsErrors.set(false)
     }
 }
 

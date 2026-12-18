@@ -38,7 +38,6 @@ scopes:
         classId: Base.Companion
         classKind: COMPANION_OBJECT
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -46,6 +45,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -70,7 +70,6 @@ scopes:
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           isActual: false
           isCompanion: false
           isDelegated: false
@@ -94,13 +93,11 @@ scopes:
           visibility: PRIVATE
         callableId: /Base.foo
         contextParameters: []
-        contextReceivers: []
         getter: KaPropertyGetterSymbol:
           anchorPsi: KtProperty
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           hasStableParameterNames: true
           isActual: false
           isCompanion: false
@@ -156,7 +153,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.equals
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -190,7 +186,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             hasDeclaredDefaultValue: false
             hasDefaultValue: false
             isActual: false
@@ -225,7 +220,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.hashCode
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -260,7 +254,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.toString
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -297,7 +290,6 @@ scopes:
         callableId: null
         containingClassId: Base
         contextParameters: []
-        contextReceivers: []
         hasStableParameterNames: true
         isActual: false
         isCompanion: false
@@ -328,7 +320,6 @@ scopes:
         classId: Base.Companion
         classKind: COMPANION_OBJECT
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -336,6 +327,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -363,7 +355,6 @@ scopes:
         classId: Base.Companion.Nested
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -371,6 +362,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -398,7 +390,6 @@ scopes:
         classId: Base.Companion.Nested
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -406,6 +397,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -427,7 +419,6 @@ scopes:
         annotations: []
         callableId: /Base.Companion.bar
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -462,7 +453,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.equals
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -496,7 +486,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             hasDeclaredDefaultValue: false
             hasDefaultValue: false
             isActual: false
@@ -531,7 +520,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.hashCode
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -566,7 +554,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.toString
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -603,7 +590,6 @@ scopes:
         callableId: null
         containingClassId: Base.Companion
         contextParameters: []
-        contextReceivers: []
         hasStableParameterNames: true
         isActual: false
         isCompanion: false
@@ -682,7 +668,6 @@ scopes:
         classId: Base
         classKind: CLASS
         companionObject: KaNamedClassSymbol(Base.Companion)
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -690,6 +675,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: OPEN

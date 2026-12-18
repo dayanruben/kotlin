@@ -4,7 +4,7 @@
 
 package org.jetbrains.dokka.model.properties
 
-internal data class PropertyContainer<C : Any> internal constructor(
+internal data class PropertyContainer<C : Any>(
     @PublishedApi internal val map: Map<ExtraProperty.Key<C, *>, ExtraProperty<C>>
 ) {
     operator fun <D : C> plus(prop: ExtraProperty<D>): PropertyContainer<D> =
@@ -48,10 +48,10 @@ internal fun <C> C.mergeExtras(left: C, right: C): C where C : Any, C : WithExtr
             .values
             .map { it.distinct() }
 
-    val (unambiguous, toMerge) = aggregatedExtras.partition { it.size == 1 }
+    val [unambiguous, toMerge] = aggregatedExtras.partition { it.size == 1 }
 
     @Suppress("UNCHECKED_CAST")
-    val strategies: List<MergeStrategy<C>> = toMerge.map { (l, r) ->
+    val strategies: List<MergeStrategy<C>> = toMerge.map { [l, r] ->
         (l.key as ExtraProperty.Key<C, ExtraProperty<C>>).mergeStrategyFor(l, r)
     }
 

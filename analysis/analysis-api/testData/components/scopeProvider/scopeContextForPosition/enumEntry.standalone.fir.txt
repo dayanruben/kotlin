@@ -44,7 +44,6 @@ scopes:
         classId: kotlin/Enum.Companion
         classKind: COMPANION_OBJECT
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -52,6 +51,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -76,7 +76,6 @@ scopes:
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           isActual: false
           isCompanion: false
           isDelegated: false
@@ -101,13 +100,11 @@ scopes:
           visibility: PRIVATE
         callableId: null
         contextParameters: []
-        contextReceivers: []
         getter: KaPropertyGetterSymbol:
           anchorPsi: KtProperty
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           hasStableParameterNames: true
           isActual: false
           isCompanion: false
@@ -165,7 +162,6 @@ scopes:
         annotations: []
         callableId: null
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -200,7 +196,6 @@ scopes:
         annotations: []
         callableId: /E.compareTo
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -234,7 +229,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             hasDeclaredDefaultValue: false
             hasDefaultValue: false
             isActual: false
@@ -269,7 +263,6 @@ scopes:
         annotations: []
         callableId: kotlin/Enum.clone
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -304,7 +297,6 @@ scopes:
         annotations: []
         callableId: kotlin/Enum.equals
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -338,7 +330,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             hasDeclaredDefaultValue: false
             hasDefaultValue: false
             isActual: false
@@ -373,7 +364,6 @@ scopes:
         annotations: []
         callableId: kotlin/Enum.hashCode
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -408,7 +398,6 @@ scopes:
         annotations: []
         callableId: kotlin/Enum.toString
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -449,7 +438,6 @@ scopes:
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           isActual: false
           isCompanion: false
           isDelegated: false
@@ -474,13 +462,11 @@ scopes:
           visibility: PRIVATE
         callableId: kotlin/Enum.name
         contextParameters: []
-        contextReceivers: []
         getter: KaPropertyGetterSymbol:
           anchorPsi: null
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           hasStableParameterNames: true
           isActual: false
           isCompanion: false
@@ -541,7 +527,6 @@ scopes:
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           isActual: false
           isCompanion: false
           isDelegated: false
@@ -566,13 +551,11 @@ scopes:
           visibility: PRIVATE
         callableId: kotlin/Enum.ordinal
         contextParameters: []
-        contextReceivers: []
         getter: KaPropertyGetterSymbol:
           anchorPsi: null
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           hasStableParameterNames: true
           isActual: false
           isCompanion: false
@@ -630,7 +613,6 @@ scopes:
         annotations: []
         callableId: /E.getDeclaringClass
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: false
         isActual: false
@@ -664,7 +646,6 @@ scopes:
         annotations: []
         callableId: kotlin/Enum.finalize
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: false
         isActual: false
@@ -701,7 +682,6 @@ scopes:
         callableId: null
         containingClassId: null
         contextParameters: []
-        contextReceivers: []
         hasStableParameterNames: true
         isActual: false
         isCompanion: false
@@ -732,7 +712,6 @@ scopes:
         annotations: []
         callableId: /E.A
         contextParameters: []
-        contextReceivers: []
         initializer: KaAnonymousObjectSymbol(<local>/<no name provided>)
         isActual: false
         isCompanion: true
@@ -759,7 +738,6 @@ scopes:
         annotations: []
         callableId: /E.values
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -799,7 +777,6 @@ scopes:
         annotations: []
         callableId: /E.valueOf
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -833,7 +810,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             hasDeclaredDefaultValue: false
             hasDefaultValue: false
             isActual: false
@@ -869,13 +845,11 @@ scopes:
         backingFieldSymbol: null
         callableId: /E.entries
         contextParameters: []
-        contextReceivers: []
         getter: KaPropertyGetterSymbol:
           anchorPsi: KtClass
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           hasStableParameterNames: true
           isActual: false
           isCompanion: false
@@ -949,7 +923,6 @@ scopes:
         classId: kotlin/Enum.Companion
         classKind: COMPANION_OBJECT
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -957,6 +930,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -984,7 +958,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.equals
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -1018,7 +991,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             hasDeclaredDefaultValue: false
             hasDefaultValue: false
             isActual: false
@@ -1053,7 +1025,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.hashCode
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -1088,7 +1059,6 @@ scopes:
         annotations: []
         callableId: kotlin/Any.toString
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -1125,7 +1095,6 @@ scopes:
         callableId: null
         containingClassId: kotlin/Enum.Companion
         contextParameters: []
-        contextReceivers: []
         hasStableParameterNames: true
         isActual: false
         isCompanion: false
@@ -1204,7 +1173,6 @@ scopes:
         classId: E
         classKind: ENUM_CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -1212,6 +1180,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: FINAL

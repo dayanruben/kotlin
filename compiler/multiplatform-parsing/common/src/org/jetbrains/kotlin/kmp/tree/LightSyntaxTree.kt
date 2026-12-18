@@ -38,6 +38,8 @@ value class LightNode(val index: Int)
  *
  * Inspired by Kotlin's internal LightTree implementation, but with an eager lookup computation
  * and without using IJ platform dependencies, aside from new parsing infrastructure.
+ *
+ * The tree is safe for concurrent reading: it's fully built before it's handed out, and reading it doesn't change its state.
  */
 class LightSyntaxTree(
     val tokens: TokenList,
@@ -77,19 +79,10 @@ class LightSyntaxTree(
      */
     private val errorMessages: Array<String?>?,
     /**
-     * Builder of tree structure like `JavaLightTreeStructure`
+     * `true` if this is a tree of Kotlin code, and `false` if it's a tree of another language, for example, Java.
      */
-    buildLanguageSpecificTreeStructure: (LightSyntaxTree) -> Any
+    val isKotlin: Boolean,
 ) {
-    /**
-     * Memoized language-specific structure adapter over this tree, used to build
-     * `KtLightSourceElement`s for java-direct FIR declarations. One instance per tree, so all source
-     * elements from the same file share a single tree structure (stable identity/equality).
-     */
-    val lightSourceTreeStructure: Any by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        buildLanguageSpecificTreeStructure(this)
-    }
-
     fun getRoot(): LightNode = LightNode(rootIndex)
 
     private fun isSyntheticRoot(node: LightNode): Boolean = node.index == rootIndex
@@ -209,12 +202,15 @@ private class ChildrenList(private val indices: IntArray) : AbstractList<LightNo
  * Performs two passes over the production markers:
  * 1. Composite and token index computation (parent, done-index, type, offsets, token-to-parent mapping).
  * 2. Children list construction.
+ *
+ * Bad characters and whitespace are always ignored, regardless of [isIgnoredTokenType].
+ * Its `isRoot` argument is `true` for the direct children of the file node.
  */
 fun buildLanguageSpecificLightTree(
     builder: SyntaxTreeBuilder,
     source: CharSequence,
-    buildLanguageSpecificTreeStructure: (LightSyntaxTree) -> Any,
-    isComment: (SyntaxElementType) -> Boolean,
+    isIgnoredTokenType: (isRoot: Boolean, type: SyntaxElementType) -> Boolean,
+    isKotlin: Boolean,
 ): LightSyntaxTree {
     val productionMarkers = prepareProduction(builder).productionMarkers
     val tokens = builder.tokens
@@ -273,7 +269,7 @@ fun buildLanguageSpecificLightTree(
     }
     buildChildrenIndex(
         productionMarkers, tokens, fileDoneIndex, markerCount,
-        doneForStart, errorFlags, duplicateErrorFlags, childrenByIndex, emptyChildren, isComment
+        doneForStart, errorFlags, duplicateErrorFlags, childrenByIndex, emptyChildren, isIgnoredTokenType
     )
 
     val rootNodeType = productionMarkers.getMarker(fileDoneIndex).getNodeType()
@@ -290,7 +286,7 @@ fun buildLanguageSpecificLightTree(
         compositeEndOffsets = compositeEndOffsets,
         compositeStartOffsets = compositeStartOffsets,
         errorMessages = errorMessages,
-        buildLanguageSpecificTreeStructure = buildLanguageSpecificTreeStructure,
+        isKotlin = isKotlin,
     )
 }
 
@@ -389,14 +385,14 @@ private fun buildChildrenIndex(
     duplicateErrorFlags: BooleanArray,
     childrenByIndex: Array<List<LightNode>>,
     emptyChildren: List<LightNode>,
-    isComment: (SyntaxElementType) -> Boolean,
+    isIgnoredTokenType: (isRoot: Boolean, type: SyntaxElementType) -> Boolean,
 ) {
     fun isIncludedToken(t: Int, isRoot: Boolean): Boolean {
         val type = tokens.getTokenType(t) ?: return false
         if (tokens.getTokenStart(t) == tokens.getTokenEnd(t)) return false
         if (type === SyntaxTokenTypes.WHITE_SPACE) return false
         if (type === SyntaxTokenTypes.BAD_CHARACTER) return false
-        if (isRoot && isComment(type)) return false
+        if (isIgnoredTokenType(isRoot, type)) return false
         return true
     }
 

@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.cli.reportLog
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfigurationKey
+import org.jetbrains.kotlin.config.nativeBinaryOptions.BinaryOptions
 import org.jetbrains.kotlin.konan.config.*
 import org.jetbrains.kotlin.konan.library.isExplicitlySpecifiedByUserInCLIArgument
 import org.jetbrains.kotlin.konan.library.isImplicitlyLoadedFromKotlinNativeDistribution
@@ -69,7 +70,16 @@ class CacheBuilder(
     private val icEnabled = configuration[CommonConfigurationKeys.INCREMENTAL_COMPILATION]!!
     private val includedLibraries = configuration.konanIncludedLibraries
             .map { Path(it).canonicalPathString() }.toSet()
+    private val friendLibraryPaths = config.loadedKlibs.friends.map { it.canonicalPath.pathString }
     private val generateTestRunner = configuration.getNotNull(NativeConfigurationKeys.GENERATE_TEST_RUNNER)
+
+    /**
+     * The friends and the test runner of the compilation are bound to its [includedLibraries]. But a cache build applies them
+     * to all the libraries it caches, so an included library having any of these gets a dedicated cache build.
+     */
+    private val KotlinLibrary.needsDedicatedCacheBuild: Boolean
+        get() = (friendLibraryPaths.isNotEmpty() || generateTestRunner != TestRunnerKind.NONE)
+                && canonicalPath.pathString in includedLibraries
 
     fun needToBuild() = config.ignoreCacheReason == null
             && (config.isFinalBinary || config.produce.isFullCache)
@@ -302,7 +312,7 @@ class CacheBuilder(
         val removedFiles = mutableListOf<LibraryFile>()
         val addedFiles = mutableListOf<LibraryFile>()
         val reversedPerFileDependencies = mutableMapOf<LibraryFile, MutableList<LibraryFile>>()
-        val reversedWholeLibraryDependencies = mutableMapOf<KotlinLibrary, MutableList<LibraryFile>>()
+        val librariesWithTrackedFiles = icedLibraries.filterTo(mutableSetOf()) { !it.isCInteropLibrary() }
         // The libraries from [needFullRebuild] are analyzed as well, even though all of their files are rebuilt anyway:
         // their dependents are not necessarily rebuilt (a stale per-file cache goes to [needFullRebuild] alone), so the changed
         // and removed files of such a library have to start the dirty-file walk below just like those of any other cached library.
@@ -332,25 +342,29 @@ class CacheBuilder(
                     val actualContentHash = SerializedIrFileFingerprint(library, fileIndex).fileFingerprint
                     // Missing metadata (a cache produced by a compiler older than 2.2.20) means the file has to be rebuilt.
                     val previousContentHash = cache.getMetadataOrNull(cachedFile)?.hash
+                    // The code of a file depends on everything its IR references, even if nothing of that is used directly,
+                    // hence the dirty files are found by the IR dependencies. The bitcode dependencies of a cache (they tell
+                    // whose symbols the cached code uses, which is what the system linker needs) aren't looked at - they are
+                    // a subset of the IR ones (some of the dependencies might get optimized away by the time codegen is run).
+                    // The only exception is stdlib, but it's shipped along with the compiler and all the caches would be rendered
+                    // stale in that case anyway.
+                    val irDependencies = cache.getFileIrDependencies(cachedFile)
                     // A recorded dependency on a library that is not among the resolved libraries anymore
                     // (e.g. the module was removed from the project after the cache had been built, KT-61644)
-                    // also means the file has to be rebuilt (the cache references a missing library which would lead
+                    // means the file has to be rebuilt (the cache references a missing library which would lead
                     // to a linkage error otherwise); there is nothing to propagate through such an edge.
-                    val [knownDependencies, removedDependencies] = cache.getFileDependencies(cachedFile)
-                            .partition { it.libName in uniqueNameToLibrary }
-                    if (previousContentHash != actualContentHash || removedDependencies.isNotEmpty())
+                    val [knownIrDependencies, removedIrDependencies] = irDependencies.referencedFiles
+                            .partition { it.libraryName in uniqueNameToLibrary }
+                    if (previousContentHash != actualContentHash || removedIrDependencies.isNotEmpty())
                         changedFiles.add(libraryFile)
 
-                    for (dependency in knownDependencies) {
-                        val dependentLibrary = uniqueNameToLibrary[dependency.libName]!!
-                        when (val kind = dependency.kind) {
-                            is DependenciesTracker.DependencyKind.WholeModule ->
-                                reversedWholeLibraryDependencies.getOrPut(dependentLibrary) { mutableListOf() }.add(libraryFile)
-                            is DependenciesTracker.DependencyKind.CertainFiles ->
-                                kind.files.forEach {
-                                    reversedPerFileDependencies.getOrPut(LibraryFile(dependentLibrary, it.fileId)) { mutableListOf() }.add(libraryFile)
-                                }
-                        }
+                    for ((val libraryName, val fileId) in knownIrDependencies) {
+                        val dependency = uniqueNameToLibrary[libraryName]!!
+                        // Most of the dependencies are usually on stdlib and external libraries, which are never walked through.
+                        if (dependency !in librariesWithTrackedFiles) continue
+                        reversedPerFileDependencies
+                                .getOrPut(LibraryFile(dependency, fileId)) { mutableListOf() }
+                                .add(libraryFile)
                     }
                 }
             }
@@ -465,12 +479,10 @@ class CacheBuilder(
             dirtyFilesToCache: Map<KotlinLibrary, List<String>>,
             rebuiltLibraries: Set<KotlinLibrary>,
     ): Pair<List<KotlinLibrary>, List<Path>>? {
-        // The test runner is generated in a dedicated compilation of each of the [includedLibraries],
-        // so these are left to the per-library builds.
         val candidates = libraries.filter {
             it.isCachedPerFile
                     && (it !in caches || it in needFullRebuild || it in dirtyFilesToCache)
-                    && (generateTestRunner == TestRunnerKind.NONE || it.canonicalPath.pathString !in includedLibraries)
+                    && !it.needsDedicatedCacheBuild // Left to the per-library builds.
         }
         if (candidates.size < 2) return null // No benefit from batching build.
         val candidatesSet = candidates.toSet()
@@ -608,7 +620,12 @@ class CacheBuilder(
         val cacheDirectory = config.incrementalCacheDirectory!!
         val outputs = batch.associateWith { cacheDirectory.resolve(CachedLibraries.getPerFileCachedLibraryName(it)) }
         val filesToCache = batch.associateWith { dirtyFilesToCache[it].orEmpty() }
-        val dependencies = batch.flatMap { config.klibDag.getAllDependencies(it) }.distinct().filter { it !in batchSet }
+
+        val dependencies = batch.flatMap { config.klibDag.getAllDependencies(it) }
+                .distinct()
+                .filter { it !in batchSet }
+                .sortedBy { config.loadedKlibs.libraryRank[it] } // Always keep dependencies in CLI order!
+
         // The members built whole are built from scratch: drop the stale caches of the [needFullRebuild] ones
         // as well as any incomplete leftovers of an interrupted build. The other members are rebuilt in place:
         // their caches must survive, both for this compilation (it loads the not rebuilt files from them)
@@ -639,7 +656,7 @@ class CacheBuilder(
                 )
             }
             put(CACHE_BATCH, cacheBatch)
-            putIfNotNull(DEBUG_PREFIX_MAP, config.configuration[DEBUG_PREFIX_MAP])
+            setupBuildSpecificDebugInfoOptions()
         }
 
         val rebuiltArchives = mutableListOf<Path>()
@@ -670,7 +687,9 @@ class CacheBuilder(
     }
 
     private fun buildLibraryCache(library: KotlinLibrary, isExternal: Boolean, filesToCache: List<String>): List<Path> {
-        val dependencies = config.klibDag.getAllDependencies(library).toList()
+        val dependencies = config.klibDag.getAllDependencies(library)
+                .sortedBy { config.loadedKlibs.libraryRank[it] } // Always keep dependencies in CLI order!
+
         val dependencyCaches = dependencies.map {
             cacheRootDirectories[it] ?: run {
                 configuration.reportLog("SKIPPING ${library.path} as some of the dependencies aren't cached")
@@ -787,16 +806,18 @@ class CacheBuilder(
         ) {
             val libraryPath = library.canonicalPath.pathString
             konanLibraryToAddToCache = libraryPath
-            val generateTestRunner = this@CacheBuilder.generateTestRunner
-            if (generateTestRunner != TestRunnerKind.NONE && libraryPath in this@CacheBuilder.includedLibraries) {
-                konanFriendLibraries = config.loadedKlibs.friends.map { it.canonicalPath.pathString }
-                this.generateTestRunner = generateTestRunner
-                konanIncludedLibraries = listOf(libraryPath)
-                configuration.testDumpOutputPath?.let { testDumpOutputPath = it }
+            if (libraryPath in this@CacheBuilder.includedLibraries) {
+                konanFriendLibraries = friendLibraryPaths
+                val generateTestRunner = this@CacheBuilder.generateTestRunner
+                if (generateTestRunner != TestRunnerKind.NONE) {
+                    this.generateTestRunner = generateTestRunner
+                    konanIncludedLibraries = listOf(libraryPath)
+                    configuration.testDumpOutputPath?.let { testDumpOutputPath = it }
+                }
             }
             if (library.isSubjectOfIC) {
                 cachedLibraryDependenciesFingerprint = computeDependenciesFingerprint(library).toString()
-                putIfNotNull(DEBUG_PREFIX_MAP, config.configuration[DEBUG_PREFIX_MAP])
+                setupBuildSpecificDebugInfoOptions()
             }
             if (filesToCache.isNotEmpty())
                 this.filesToCache = filesToCache
@@ -805,6 +826,15 @@ class CacheBuilder(
         cacheRootDirectories[library] = libraryCache.absolutePathString()
 
         recordRebuiltCacheFiles(library, makePerFileCache, filesToCache)
+    }
+
+    /**
+     * The paths in the debug info are specific to the build, so the options controlling them aren't a part of the cache flavor
+     * and are only passed to the builds of the caches which aren't shared between the projects.
+     */
+    private fun CompilerConfiguration.setupBuildSpecificDebugInfoOptions() {
+        putIfNotNull(DEBUG_PREFIX_MAP, config.configuration[DEBUG_PREFIX_MAP])
+        putIfNotNull(BinaryOptions.debugCompilationDir, config.configuration[BinaryOptions.debugCompilationDir])
     }
 
     /**
@@ -822,6 +852,9 @@ class CacheBuilder(
             outputs: List<Path>,
             setupConfiguration: CompilerConfiguration.() -> Unit,
     ) {
+        val dependenciesAndLibraries = (dependencies + libraries)
+                .sortedBy { config.loadedKlibs.libraryRank[it] } // Always keep libraries in CLI order!
+
         try {
             compilationSpawner.spawn(config.additionalCacheFlags /* TODO: Some way to put them directly to CompilerConfiguration? */) {
                 config.configuration.konanHome?.let { konanHome = it }
@@ -832,7 +865,7 @@ class CacheBuilder(
                 checkDependencies = true
                 konanNoDefaultLibs = true
                 konanNoStdlib = true
-                konanLibraries = (dependencies + libraries).map { it.canonicalPath.pathString }
+                konanLibraries = dependenciesAndLibraries.map { it.canonicalPath.pathString }
                 cachedLibraries = dependencies.zip(dependencyCaches).associate { [dependency, dependencyCache] ->
                     dependency.canonicalPath.pathString to dependencyCache
                 }

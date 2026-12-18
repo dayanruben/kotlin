@@ -8,7 +8,6 @@ package org.jetbrains.kotlin.analysis.api.fir.symbols
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationList
-import org.jetbrains.kotlin.analysis.api.base.KaContextReceiver
 import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
 import org.jetbrains.kotlin.analysis.api.fir.annotations.KaFirAnnotationListForDeclaration
 import org.jetbrains.kotlin.analysis.api.fir.annotations.KaFirEmptyAnnotationList
@@ -178,14 +177,6 @@ private val KtElement.hasAnnotations: Boolean
         }
     }
 
-context(analysisSession: KaFirSession)
-internal fun KaFirKtBasedSymbol<KtCallableDeclaration, FirCallableSymbol<*>>.createContextReceivers(): List<KaContextReceiver> {
-    val psi = backingPsi
-    if (psi != null && psi.modifierList?.contextParameterList == null) return emptyList()
-
-    return firSymbol.createContextReceivers()
-}
-
 /**
  * We cannot optimize super types by psi if at least one compiler plugin may generate additional types
  */
@@ -273,6 +264,7 @@ internal fun KtCallableDeclaration.psiBasedDefaultKaModality(
     }
 }
 
+@OptIn(KtExperimentalApi::class)
 context(analysisSession: KaFirSession)
 internal fun KaFirKtBasedSymbol<KtClassOrObject, FirClassSymbol<*>>.createSuperTypes(): List<KaType> {
     /**
@@ -282,7 +274,12 @@ internal fun KaFirKtBasedSymbol<KtClassOrObject, FirClassSymbol<*>>.createSuperT
      */
     val backingPsi = ifSource { backingPsi }
 
-    if (backingPsi?.superTypeListEntries?.isNotEmpty() != false || hasCompilerPluginForSupertypes(backingPsi, analysisSession = analysisSession)) {
+    if (backingPsi == null ||
+        backingPsi.superTypeListEntries.isNotEmpty() ||
+        // An error class implicitly extends `kotlin.RichError`, which its PSI doesn't show
+        backingPsi.isRichError ||
+        hasCompilerPluginForSupertypes(backingPsi, analysisSession = analysisSession)
+    ) {
         return firSymbol.superTypesList()
     }
 

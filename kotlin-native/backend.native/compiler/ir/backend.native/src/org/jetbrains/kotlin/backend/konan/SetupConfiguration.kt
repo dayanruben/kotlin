@@ -25,7 +25,6 @@ import org.jetbrains.kotlin.konan.target.CompilerOutputKind
 import org.jetbrains.kotlin.konan.util.visibleName
 import org.jetbrains.kotlin.native.pipeline.NativeKlibConfigurationUpdater
 import kotlin.io.path.Path
-import kotlin.io.path.absolutePathString
 import kotlin.io.path.exists
 
 fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArguments, services: Services, rootDisposable: Disposable) = with(NativeConfigurationKeys) {
@@ -148,6 +147,15 @@ fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArgument
     arguments.dumpBuiltCachesTo?.let { put(DUMP_BUILT_CACHES_TO, it) }
     put(FILES_TO_CACHE, arguments.filesToCache.toList())
     put(MAKE_PER_FILE_CACHE, arguments.makePerFileCache)
+    put(IN_PROCESS_OBJ_EMISSION, arguments.inProcessObjEmission)
+    if (arguments.inProcessObjEmission) {
+        report(KONAN_ARGUMENT_WARNING, "${K2NativeCompilerArguments::inProcessObjEmission.cliArgument} is an experimental feature. " +
+                "The clang flags defined in konan.properties, as well as ${K2NativeCompilerArguments::clangOptions.cliArgument} will be ignored when emitting object files.")
+    }
+    if (arguments.inProcessObjEmission && this@setupFromArguments[BinaryOptions.compileBitcodeWithXcodeLlvm] == true) {
+        report(KONAN_ARGUMENT_ERROR, "${K2NativeCompilerArguments::inProcessObjEmission.cliArgument} is an experimental feature and " +
+                "it is not currently compatible with -Xbinary=${BinaryOptions.compileBitcodeWithXcodeLlvm} option.")
+    }
     val nThreadsRaw = parseBackendThreads(arguments.backendThreads)
     val availableProcessors = Runtime.getRuntime().availableProcessors()
     val nThreads = if (nThreadsRaw == 0) availableProcessors else nThreadsRaw
@@ -271,39 +279,17 @@ fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArgument
 
 private fun String.absoluteNormalizedFile() = java.io.File(this).absoluteFile.normalize()
 
-internal fun CompilerConfiguration.setupCommonOptionsForCaches(config: NativeSecondStageCompilationConfig) = with(NativeConfigurationKeys) {
-    konanTarget = config.target.toString()
-    put(DEBUG, config.debug)
-    put(OPTIMIZATION, config.optimizationsEnabled)
-    put(ENABLE_ASSERTIONS, config.assertsEnabled)
-    put(BinaryOptions.enableReleaseBinaryCache, config.enableReleaseBinaryCache)
+/**
+ * Passes to a cache build all the options which are to be propagated to it according to their [CachePolicy]
+ * (see [NativeSecondStageCompilationConfig.cacheBuildOptions]).
+ */
+internal fun CompilerConfiguration.setupCommonOptionsForCaches(config: NativeSecondStageCompilationConfig) {
+    config.cacheBuildOptions.setUp(this)
+
+    // Not native-specific options.
+    put(CommonConfigurationKeys.PARALLEL_BACKEND_THREADS, config.threadsCount)
     config.configuration.phaseConfig?.let { phaseConfig = it }
     setupPartialLinkageConfig(config.configuration.partialLinkageConfig)
-    putIfNotNull(EXTERNAL_DEPENDENCIES, config.externalDependenciesFile?.absolutePathString())
-    put(PROPERTY_LAZY_INITIALIZATION, config.propertyLazyInitialization)
-    put(BinaryOptions.genericSafeCasts, config.genericSafeCasts)
-    put(BinaryOptions.canonicalizeNaNsInEquality, config.canonicalizeNaNsInEquality)
-    put(BinaryOptions.stripDebugInfoFromNativeLibs, !config.useDebugInfoInNativeLibs)
-    put(ALLOCATION_MODE, config.allocationMode)
-    put(BinaryOptions.gc, config.gc)
-    put(BinaryOptions.gcSchedulerType, config.gcSchedulerType)
-    put(BinaryOptions.runtimeAssertionsMode, config.runtimeAssertsMode)
-    put(BinaryOptions.swiftExport, config.swiftExport)
-    put(CommonConfigurationKeys.PARALLEL_BACKEND_THREADS, config.threadsCount)
-    putIfNotNull(KONAN_DATA_DIR, config.distribution.localKonanDir.absolutePath)
-    putIfNotNull(BinaryOptions.minidumpLocation, config.minidumpLocation)
-    putIfNotNull(BinaryOptions.macabi, config.macabi)
-    putIfNotNull(BinaryOptions.cCallMode, config.cCallMode)
-    put(BinaryOptions.latin1Strings, config.latin1Strings)
-    put(BinaryOptions.stackProtector, config.stackProtectorMode)
-    putIfNotNull(BinaryOptions.sanitizer, config.sanitizer)
-    put(BinaryOptions.disableMmap, config.disableMmap)
-    put(BinaryOptions.gcMarkSingleThreaded, config.gcMarkSingleThreaded)
-    put(BinaryOptions.fixedBlockPageSize, config.fixedBlockPageSize)
-    put(BinaryOptions.pagedAllocator, config.pagedAllocator)
-    put(BinaryOptions.concurrentWeakSweep, config.concurrentWeakSweep)
-    put(BinaryOptions.checkStateAtExternalCalls, config.checkStateAtExternalCalls)
-    putIfNotNull(RUNTIME_LOGS, config.configuration.runtimeLogs)
 }
 
 private fun Array<String>?.toNonNullList() = this?.asList().orEmpty()

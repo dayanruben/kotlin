@@ -58,5 +58,6 @@ data class KdProperty(
     val deprecated: KdDeprecated?,
     val throws: List<KdThrows>,
     val annotations: List<KdAnnotation>,
-    val documentation: KdDocumentation = KdDocumentation.EMPTY
+    val documentation: List<KdDocumentationNode> = emptyList(),
+    val tags: List<KdDocumentationNode.Tag> = emptyList()
 ) : KdElement()

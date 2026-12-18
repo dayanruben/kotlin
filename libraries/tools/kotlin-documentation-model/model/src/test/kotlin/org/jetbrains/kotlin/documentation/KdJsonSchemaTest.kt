@@ -27,6 +27,8 @@ class KdJsonSchemaTest {
                 KdAnnotationArgumentValue::class,
                 KdConstValue::class,
                 KdDefaultValueExpression::class,
+                KdDocumentationNode::class,
+                KdDocumentationLinkTarget::class,
             ),
         )
 

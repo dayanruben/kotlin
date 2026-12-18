@@ -170,7 +170,16 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/tag"
+                    }
                 }
             },
             "required": [
@@ -231,7 +240,10 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
                 }
             },
             "required": [
@@ -1028,10 +1040,255 @@
             ],
             "additionalProperties": false
         },
-        "org.jetbrains.kotlin.documentation.KdDocumentation": {
+        "org.jetbrains.kotlin.documentation.KdDocumentationNode": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode.Html"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode.Link"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode.Markdown"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode.Sample"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode.Tag"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode.Text"
+                }
+            ]
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationNode.Html": {
             "type": "object",
-            "properties": {},
-            "required": [],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "html"
+                },
+                "content": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "content"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationNode.Link": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "link"
+                },
+                "target": {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget"
+                },
+                "label": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                }
+            },
+            "required": [
+                "kind",
+                "target"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.ContextParameter"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.Element"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.Receiver"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.TypeParameter"
+                },
+                {
+                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.ValueParameter"
+                }
+            ]
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.ContextParameter": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "contextParameter"
+                },
+                "index": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "kind",
+                "index"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.Element": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "element"
+                },
+                "elementId": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "elementId"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.Receiver": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "receiver"
+                }
+            },
+            "required": [
+                "kind"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.TypeParameter": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "typeParameter"
+                },
+                "index": {
+                    "type": "integer"
+                },
+                "containerElementId": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "index",
+                "containerElementId"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationLinkTarget.ValueParameter": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "valueParameter"
+                },
+                "index": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "kind",
+                "index"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationNode.Markdown": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "markdown"
+                },
+                "content": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "content"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationNode.Sample": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "sample"
+                },
+                "language": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "language",
+                "text"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationNode.Tag": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "tag"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "subject": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                }
+            },
+            "required": [
+                "kind",
+                "name",
+                "subject"
+            ],
+            "additionalProperties": false
+        },
+        "org.jetbrains.kotlin.documentation.KdDocumentationNode.Text": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "text"
+                },
+                "content": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "content"
+            ],
             "additionalProperties": false
         },
         "org.jetbrains.kotlin.documentation.KdVisibility": {
@@ -1064,7 +1321,10 @@
                     ]
                 },
                 "message": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
                 },
                 "level": {
                     "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDeprecationLevel"
@@ -1110,6 +1370,31 @@
             "required": [
                 "imports",
                 "expression"
+            ],
+            "additionalProperties": false
+        },
+        "tag": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "subject": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                }
+            },
+            "required": [
+                "name",
+                "subject"
             ],
             "additionalProperties": false
         },
@@ -1176,7 +1461,16 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/tag"
+                    }
                 }
             },
             "required": [
@@ -1235,7 +1529,10 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
                 }
             },
             "required": [
@@ -1301,7 +1598,10 @@
                     "type": "string"
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
                 }
             },
             "required": [
@@ -1418,7 +1718,16 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/tag"
+                    }
                 }
             },
             "required": [
@@ -1460,7 +1769,10 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
                 }
             },
             "required": [
@@ -1488,7 +1800,10 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
                 }
             },
             "required": [
@@ -1538,7 +1853,16 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/tag"
+                    }
                 }
             },
             "required": [
@@ -1572,7 +1896,16 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/tag"
+                    }
                 }
             },
             "required": [
@@ -1708,7 +2041,16 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/tag"
+                    }
                 }
             },
             "required": [
@@ -1807,7 +2149,16 @@
                     }
                 },
                 "documentation": {
-                    "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentation"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/org.jetbrains.kotlin.documentation.KdDocumentationNode"
+                    }
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/tag"
+                    }
                 }
             },
             "required": [

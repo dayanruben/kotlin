@@ -27,5 +27,6 @@ data class KdTypealias(
     val since: String?,
     val deprecated: KdDeprecated?,
     val annotations: List<KdAnnotation>,
-    val documentation: KdDocumentation = KdDocumentation.EMPTY,
+    val documentation: List<KdDocumentationNode> = emptyList(),
+    val tags: List<KdDocumentationNode.Tag> = emptyList(),
 ) : KdElement()

@@ -2615,6 +2615,26 @@ internal object KotlinToolingDiagnostics {
         }
     }
 
+    internal object KotlinCompilerArgumentsUnavailable : ToolingDiagnosticFactory(WARNING, DiagnosticGroup.Compiler.Warning) {
+        /**
+         * @param unavailableArguments Build Tools API ids of the arguments mapped to the compiler versions they are available since
+         */
+        operator fun invoke(
+            unavailableArguments: Map<String, String>,
+            compilerVersion: String
+        ) = build {
+            title { "Kotlin compiler arguments are unavailable" }
+                .description {
+                    val arguments = unavailableArguments.entries.joinToString { (name, sinceVersion) -> "'$name' (since $sinceVersion)" }
+                    "Kotlin compiler $compilerVersion used in this build does not support compiler arguments: $arguments. " +
+                            "These arguments were not passed to the compiler."
+                }
+                .solution {
+                    "Set 'kotlin.compilerVersion' to a version that supports these arguments, or stop configuring them."
+                }
+        }
+    }
+
     internal object KotlinCompilerVersionNotFound : ToolingDiagnosticFactory(FATAL, DiagnosticGroup.Kgp.Misconfiguration, PredefinedProblemGroup.COMPILATION_KOTLIN) {
         operator fun invoke(compilerVersion: String, attemptedVersion: String, resolutionFailure: String?) = build {
             val message = if (attemptedVersion == compilerVersion) {
@@ -2942,7 +2962,7 @@ internal object KotlinToolingDiagnostics {
         operator fun invoke() = build {
             title("Node.js executable is not provisioned")
                 .description {
-                    "The Node.js toolchain service did not provide a Node.js executable for the requested Node.js."
+                    "The Node.js toolchain service did not provide an executable for the requested Node.js version."
                 }
                 .solution {
                     "Check the configuration of the Node.js toolchain, or set 'kotlin.js.nodeJsToolchainMode=download' to let the Kotlin Gradle Plugin download Node.js."
@@ -3003,13 +3023,13 @@ internal object KotlinToolingDiagnostics {
         }
     }
 
-    internal object SharedNpmProjectNodeJsToolchainDisabled : ToolingDiagnosticFactory(
+    internal object NodeJsToolchainDisabled : ToolingDiagnosticFactory(
         FATAL,
         DiagnosticGroup.Kgp.Misconfiguration,
     ) {
-        operator fun invoke(taskPath: String) = build {
+        operator fun invoke() = build {
             title { "Node.js toolchain is disabled" }
-                .description { "Task '$taskPath' cannot install the npm dependencies. It requires Node.js provided by the Node.js toolchain service." }
+                .description { "The task requires Node.js, but the Node.js toolchain is disabled." }
                 .solution { "Set the Gradle property 'kotlin.js.nodeJsToolchainMode' to 'download' or 'preinstalled'." }
         }
     }

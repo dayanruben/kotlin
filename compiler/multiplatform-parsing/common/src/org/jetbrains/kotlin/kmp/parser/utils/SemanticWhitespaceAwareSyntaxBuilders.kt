@@ -24,14 +24,15 @@ internal interface SemanticWhitespaceAwareSyntaxBuilder : SyntaxTreeBuilder {
     fun disableJoiningComplexTokens()
 
     /**
-     * Returns whether the modifier list at the current offset is remembered. The parser remembers the modifier lists that had
-     * a context parameter list and were followed by a class, interface or object in both of their parses. A rollback doesn't
-     * make the builder forget a list, so that the next parse of it starts with its context parameter lists as errors,
-     * see `KotlinParsing.doParseModifierList`.
+     * Returns the start and end offsets of the context parameter lists of the remembered modifier list at the current offset,
+     * in pairs, or `null` if the modifier list at the current offset isn't remembered. The parser remembers the modifier
+     * lists whose context parameter lists became errors because the declaration after them can't have context parameters.
+     * A rollback doesn't make the builder forget a list, so that the next parse of it starts with its context parameter lists
+     * as errors and skips to their ends, see `KotlinParsing.doParseModifierList`.
      */
-    fun atRememberedClassModifierList(): Boolean
-    fun rememberClassModifierList(startOffset: Int)
-    fun forgetClassModifierList(startOffset: Int)
+    fun getContextParameterListsOfRememberedModifierList(): IntArray?
+    fun rememberModifierListWithContextErrors(startOffset: Int, contextParameterListOffsets: IntArray)
+    fun forgetModifierListWithContextErrors(startOffset: Int)
 
     override fun isWhitespaceOrComment(elementType: SyntaxElementType): Boolean
 }
@@ -46,23 +47,23 @@ internal class SemanticWhitespaceAwareSyntaxBuilderImpl(val delegate: SyntaxTree
 
     private val joinComplexTokensStack = Stack<Boolean>().apply { push(true) }
     private val newlinesEnabledStack = Stack<Boolean>().apply { push(true) }
-    private var rememberedClassModifierLists: MutableSet<Int>? = null
+    private var rememberedModifierListsWithContextErrors: MutableMap<Int, IntArray>? = null
 
     override fun isWhitespaceOrComment(elementType: SyntaxElementType): Boolean {
         return delegate.isWhitespaceOrComment(elementType)
     }
 
-    override fun atRememberedClassModifierList(): Boolean {
-        return rememberedClassModifierLists?.contains(currentOffset) == true
+    override fun getContextParameterListsOfRememberedModifierList(): IntArray? {
+        return rememberedModifierListsWithContextErrors?.get(currentOffset)
     }
 
-    override fun rememberClassModifierList(startOffset: Int) {
-        val startOffsets = rememberedClassModifierLists ?: mutableSetOf<Int>().also { rememberedClassModifierLists = it }
-        startOffsets.add(startOffset)
+    override fun rememberModifierListWithContextErrors(startOffset: Int, contextParameterListOffsets: IntArray) {
+        val lists = rememberedModifierListsWithContextErrors ?: mutableMapOf<Int, IntArray>().also { rememberedModifierListsWithContextErrors = it }
+        lists[startOffset] = contextParameterListOffsets
     }
 
-    override fun forgetClassModifierList(startOffset: Int) {
-        rememberedClassModifierLists?.remove(startOffset)
+    override fun forgetModifierListWithContextErrors(startOffset: Int) {
+        rememberedModifierListsWithContextErrors?.remove(startOffset)
     }
 
     override fun newlineBeforeCurrentToken(): Boolean {

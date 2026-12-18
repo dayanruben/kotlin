@@ -63,7 +63,12 @@ private class ClassClsStubBuilder(
         (source as? KotlinJvmBinarySourceElement)?.binaryClass?.classFileMajorVersion
 
     private val c = outerContext.child(
-        classProto.typeParameterList, classId.shortClassName, nameResolver, thisAsProtoContainer.typeTable, thisAsProtoContainer
+        typeParameterList = classProto.typeParameterList,
+        name = classId.shortClassName,
+        nameResolver = nameResolver,
+        typeTable = thisAsProtoContainer.typeTable,
+        versionRequirementTable = VersionRequirementTable.create(classProto.versionRequirementTable),
+        protoContainer = thisAsProtoContainer,
     )
     private val typeStubBuilder = TypeClsStubBuilder(c)
     private val supertypeIds = run {
@@ -81,7 +86,14 @@ private class ClassClsStubBuilder(
     else
         null
 
-    private val primaryConstructorProto = classProto.constructorList.find { !Flags.IS_SECONDARY.get(it.flags) }
+    /**
+     * The constructors of the class, or none for a class compiled with context receivers: the receivers are parameters of its
+     * constructors, but a constructor can't declare them, so it can't be called.
+     */
+    private val constructorProtos: List<ProtoBuf.Constructor> =
+        if (classProto.contextReceiverTypes(c.typeTable).isEmpty()) classProto.constructorList else emptyList()
+
+    private val primaryConstructorProto = constructorProtos.find { !Flags.IS_SECONDARY.get(it.flags) }
 
     /**
      * The properties written as a `val` parameter of the primary constructor instead of a member, keyed by their name.
@@ -156,6 +168,7 @@ private class ClassClsStubBuilder(
         }.map { it.shortClassName.ref() }.ifNotEmpty { toTypedArray() } ?: StringRef.EMPTY_ARRAY
 
         val kdoc = classProto.getExtensionOrNull(KlibMetadataProtoBuf.classKdoc)
+        val versionRequirements = c.loadVersionRequirements(classProto)
 
         @OptIn(ClassIdBasedLocality::class)
         val classId = classId.takeUnless { it.isLocal }
@@ -169,6 +182,7 @@ private class ClassClsStubBuilder(
                     isTopLevel = isTopLevel,
                     isObjectLiteral = false,
                     kdocText = kdoc,
+                    versionRequirements = versionRequirements,
                     classFileMajorVersion = classFileMajorVersion,
                 )
             }
@@ -186,6 +200,7 @@ private class ClassClsStubBuilder(
                     isClsStubCompiledToJvmDefaultImplementation = JvmProtoBufUtil.isNewPlaceForBodyGeneration(classProto),
                     isTopLevel = isTopLevel,
                     kdocText = kdoc,
+                    versionRequirements = versionRequirements,
                     valueClassRepresentation = createValueClassRepresentation(),
                     classFileMajorVersion = classFileMajorVersion,
                 )
@@ -339,7 +354,7 @@ private class ClassClsStubBuilder(
     }
 
     private fun createCallableMemberStubs(classBody: KotlinPlaceHolderStubImpl<KtClassBody>) {
-        for (secondaryConstructorProto in classProto.constructorList) {
+        for (secondaryConstructorProto in constructorProtos) {
             ProgressManager.checkCanceled()
 
             if (Flags.IS_SECONDARY.get(secondaryConstructorProto.flags)) {

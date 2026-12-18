@@ -79,7 +79,6 @@ scopes:
         classId: Context
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -87,6 +86,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: FINAL
@@ -113,7 +113,6 @@ scopes:
             annotations: []
             callableId: null
             contextParameters: []
-            contextReceivers: []
             isActual: false
             isCompanion: false
             isDelegated: false
@@ -134,14 +133,6 @@ scopes:
               type: Context
             typeParameters: []
             visibility: PUBLIC
-        ]
-        contextReceivers: [
-          KaContextReceiver:
-            label: null
-            type: KaUsualClassType:
-              annotations: []
-              typeArguments: []
-              type: Context
         ]
         contractEffects: []
         hasStableParameterNames: true

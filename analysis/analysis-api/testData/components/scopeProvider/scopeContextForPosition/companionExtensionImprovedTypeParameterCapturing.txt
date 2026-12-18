@@ -16,7 +16,6 @@ scopes:
         classId: Outer.Inner
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -24,6 +23,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: true
+        isRichError: false
         isValue: false
         location: CLASS
         modality: FINAL
@@ -105,7 +105,6 @@ scopes:
         classId: A
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -113,6 +112,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: OPEN
@@ -151,7 +151,6 @@ scopes:
         classId: Outer
         classKind: CLASS
         companionObject: null
-        contextReceivers: []
         isActual: false
         isData: false
         isExpect: false
@@ -159,6 +158,7 @@ scopes:
         isFun: false
         isInline: false
         isInner: false
+        isRichError: false
         isValue: false
         location: TOP_LEVEL
         modality: FINAL
@@ -201,7 +201,6 @@ scopes:
         annotations: []
         callableId: /f
         contextParameters: []
-        contextReceivers: []
         contractEffects: []
         hasStableParameterNames: true
         isActual: false
@@ -228,7 +227,6 @@ scopes:
           annotations: []
           callableId: null
           contextParameters: []
-          contextReceivers: []
           isActual: false
           isCompanion: false
           isDelegated: false

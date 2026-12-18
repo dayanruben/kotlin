@@ -859,6 +859,48 @@ class StandaloneSessionBuilderTest : AbstractStandaloneTest() {
         }
     }
 
+    /**
+     * The not-under-content-root modules which the Analysis API creates on its own should have the platform of
+     * `buildKtModuleProvider`, like the built-ins module.
+     */
+    @Test
+    fun testNotUnderContentRootModulePlatform() {
+        val root = "notUnderContentRoot"
+
+        val session = buildStandaloneAnalysisAPISession(disposable) {
+            buildKtModuleProvider {
+                platform = CommonPlatforms.defaultCommonPlatform
+                addModule(
+                    buildKtSourceModule {
+                        addSourceRoot(testDataPath(root).resolve("src"))
+                        platform = CommonPlatforms.defaultCommonPlatform
+                        moduleName = "main"
+                    }
+                )
+            }
+        }
+
+        val project = session.project
+        val outsidePath = testDataPath(root).resolve("outside").resolve("outside.kt").toAbsolutePath()
+        val outsideVirtualFile = session.coreApplicationEnvironment.localFileSystem.findFileByPath(outsidePath.toString())
+            ?: error("Cannot find a virtual file for $outsidePath")
+        val outsideFile = PsiManager.getInstance(project).findFile(outsideVirtualFile) as KtFile
+
+        // The module of a file outside the content roots.
+        val outsideModule = KotlinProjectStructureProvider.getModule(project, outsideFile, useSiteModule = null)
+        requireIsInstance<KaNotUnderContentRootModule>(outsideModule)
+        assertEquals(CommonPlatforms.defaultCommonPlatform, outsideModule.targetPlatform)
+
+        // The module without a PSI file, which is the context module of a dangling file without a context.
+        val danglingFile = KtPsiFactory(project).createFile("dangling.kt", "fun dangling() {}")
+        val danglingModule = KotlinProjectStructureProvider.getModule(project, danglingFile, useSiteModule = null)
+        requireIsInstance<KaDanglingFileModule>(danglingModule)
+        val contextModule = danglingModule.contextModule
+        requireIsInstance<KaNotUnderContentRootModule>(contextModule)
+        Assertions.assertNull(contextModule.file)
+        assertEquals(CommonPlatforms.defaultCommonPlatform, contextModule.targetPlatform)
+    }
+
     @Test
     fun testConflictYetSpecificSourceRoot_java() {
         val root = "conflict"

@@ -20,13 +20,12 @@ import org.jetbrains.kotlin.types.model.*
  * @param ValueParameter A class representing a value parameter declaration of a Kotlin function.
  * @param TypeParameterContainer A class representing something that can have type parameters, like a Kotlin function or class declaration.
  * @param FunctionDeclaration A class representing a Kotlin function declaration.
- * @param Session An additional context used for type computations.
  * @property builder A string builder to write the mangled name into.
  * @property mode The mangle mode.
  * @property allowOutOfScopeTypeParameters Whether to throw an exception if the container of a referenced type parameter is not found
  * in the current scope. This often happens in the lowered IR and should never happen in the IR emitted by the frontend.
  */
-abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueParameter, TypeParameterContainer, FunctionDeclaration, Session>(
+abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueParameter, TypeParameterContainer, FunctionDeclaration>(
     protected val builder: StringBuilder,
     protected val mode: MangleMode,
     protected val allowOutOfScopeTypeParameters: Boolean = false,
@@ -45,7 +44,7 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
     /**
      * The type system to use to query properties of types, type parameters and type arguments.
      */
-    protected abstract fun getTypeSystemContext(session: Session): TypeSystemContext
+    protected abstract fun getTypeSystemContext(): TypeSystemContext
 
     protected val typeParameterContainers = ArrayList<TypeParameterContainer>(4)
 
@@ -145,7 +144,6 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
         isConstructor: Boolean,
         isStatic: Boolean,
         container: Declaration,
-        session: Session
     ) {
 
         container.asTypeParameterContainer()?.let(typeParameterContainers::add)
@@ -161,14 +159,13 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
 
         builder.append(name.asString())
 
-        mangleSignature(isConstructor, isStatic, container, session)
+        mangleSignature(isConstructor, isStatic, container)
     }
 
     private fun FunctionDeclaration.mangleSignature(
         isConstructor: Boolean,
         isStatic: Boolean,
         typeParameterContainer: Declaration,
-        session: Session
     ) {
         if (!mode.signature) return
 
@@ -192,13 +189,13 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
         val contextParameters = getContextParameters(this)
         if (contextParameters.isNotEmpty()) {
             contextParameters.collectForMangler(builder, MangleConstant.VALUE_PARAMETERS) {
-                mangleValueParameter(this, it, session)
+                mangleValueParameter(it)
             }
         }
 
         getExtensionReceiverParameter(this)?.let {
             builder.appendSignature(MangleConstant.EXTENSION_RECEIVER_PREFIX)
-            mangleValueParameter(builder, it, session)
+            mangleValueParameter(it)
         }
 
         getRegularParameters(this).collectForMangler(builder, MangleConstant.VALUE_PARAMETERS) {
@@ -206,16 +203,16 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
                 makePlatformSpecificFunctionNameMangleComputer(this@mangleSignature)
                     .computePlatformSpecificValueParameterPrefix(it)
             )
-            mangleValueParameter(this, it, session)
+            mangleValueParameter(it)
         }
 
         getTypeParametersWithIndices(this, typeParameterContainer).collectForMangler(builder, MangleConstant.TYPE_PARAMETERS) {
-            mangleTypeParameter(this, it.value, it.index, session)
+            mangleTypeParameter(it.value, it.index)
         }
 
         getReturnType(this)?.let {
             if (!isConstructor && !isUnit(it) && (addReturnType() || addReturnTypeSpecialCase(this@mangleSignature))) {
-                mangleType(builder, it, session)
+                mangleType(it)
             }
         }
 
@@ -225,9 +222,9 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
         }
     }
 
-    protected abstract fun mangleType(tBuilder: StringBuilder, type: Type, declarationSiteSession: Session)
+    protected abstract fun mangleType(type: Type)
 
-    protected open fun mangleTypePlatformSpecific(type: Type, tBuilder: StringBuilder) {}
+    protected open fun mangleTypePlatformSpecific(type: Type) {}
 
     protected abstract fun isVararg(valueParameter: ValueParameter): Boolean
 
@@ -242,15 +239,15 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
 
     protected abstract fun getTypeParameterName(typeParameter: TypeParameter): String
 
-    protected fun StringBuilder.mangleTypeParameterReference(typeParameter: TypeParameter) {
+    protected fun mangleTypeParameterReference(typeParameter: TypeParameter) {
         val parent = getEffectiveParent(typeParameter)
         val containerIndex = getContainerIndex(parent)
         require(allowOutOfScopeTypeParameters || containerIndex >= 0) {
             "No container found for type parameter '${getTypeParameterName(typeParameter)}' of '${renderDeclaration(parent)}'"
         }
-        appendSignature(containerIndex)
-        appendSignature(MangleConstant.INDEX_SEPARATOR)
-        appendSignature(getIndexOfTypeParameter(typeParameter, parent))
+        builder.appendSignature(containerIndex)
+        builder.appendSignature(MangleConstant.INDEX_SEPARATOR)
+        builder.appendSignature(getIndexOfTypeParameter(typeParameter, parent))
     }
 
     protected open fun getContainerIndex(parent: TypeParameterContainer): Int {
@@ -258,38 +255,36 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
     }
 
     protected fun mangleTypeParameter(
-        tpBuilder: StringBuilder,
         param: TypeParameter,
         index: Int,
-        declarationSiteSession: Session
-    ) = with(getTypeSystemContext(declarationSiteSession)) {
-        tpBuilder.appendSignature(index)
-        tpBuilder.appendSignature(MangleConstant.UPPER_BOUND_SEPARATOR)
+    ) = with(getTypeSystemContext()) {
+        builder.appendSignature(index)
+        builder.appendSignature(MangleConstant.UPPER_BOUND_SEPARATOR)
 
-        param.getUpperBounds().collectForMangler(tpBuilder, MangleConstant.UPPER_BOUNDS) {
+        param.getUpperBounds().collectForMangler(builder, MangleConstant.UPPER_BOUNDS) {
             @Suppress("UNCHECKED_CAST")
-            mangleType(this, it as Type, declarationSiteSession)
+            mangleType(it as Type)
         }
     }
 
     protected abstract fun getEffectiveParent(typeParameter: TypeParameter): TypeParameterContainer
 
-    protected fun mangleValueParameter(vpBuilder: StringBuilder, param: ValueParameter, declarationSiteSession: Session) {
-        mangleType(vpBuilder, getValueParameterType(param), declarationSiteSession)
+    protected fun mangleValueParameter(param: ValueParameter) {
+        mangleType(getValueParameterType(param))
 
         if (isVararg(param)) {
-            vpBuilder.appendSignature(MangleConstant.VAR_ARG_MARK)
+            builder.appendSignature(MangleConstant.VAR_ARG_MARK)
         }
     }
 
-    protected fun mangleTypeArguments(tBuilder: StringBuilder, type: Type, declarationSiteSession: Session) =
-        with(getTypeSystemContext(declarationSiteSession)) {
+    protected fun mangleTypeArguments(type: Type) =
+        with(getTypeSystemContext()) {
             val typeArguments = type.getArguments()
             if (typeArguments.isEmpty()) return
 
             val typeParameters = if (useEffectiveTypeVariances) type.typeConstructor().getParameters() else null
             @Suppress("UNUSED_DESTRUCTURED_PARAMETER_ENTRY")
-            typeArguments.withIndex().collectForMangler(tBuilder, MangleConstant.TYPE_ARGUMENTS) { [index, typeArgument] ->
+            typeArguments.withIndex().collectForMangler(builder, MangleConstant.TYPE_ARGUMENTS) { [index, typeArgument] ->
                 when {
                     typeArgument.isStarProjection() -> appendSignature(MangleConstant.STAR_MARK)
                     else -> {
@@ -307,7 +302,7 @@ abstract class BaseKotlinMangleComputer<Declaration, Type, TypeParameter, ValueP
                         }
 
                         @Suppress("UNCHECKED_CAST")
-                        mangleType(this, typeArgument.getType() as Type, declarationSiteSession)
+                        mangleType(typeArgument.getType() as Type)
                     }
                 }
             }

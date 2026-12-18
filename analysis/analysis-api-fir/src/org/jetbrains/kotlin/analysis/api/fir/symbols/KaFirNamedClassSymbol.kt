@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.analysis.api.fir.symbols
 
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationList
-import org.jetbrains.kotlin.analysis.api.base.KaContextReceiver
 import org.jetbrains.kotlin.analysis.api.fir.*
 import org.jetbrains.kotlin.analysis.api.fir.components.firSymbolBuilder
 import org.jetbrains.kotlin.analysis.api.fir.entryPointImplementation
@@ -21,6 +20,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtEnumEntry
+import org.jetbrains.kotlin.psi.KtExperimentalApi
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.isActualDeclaration
 import org.jetbrains.kotlin.psi.psiUtil.isExpectDeclaration
@@ -107,6 +107,10 @@ internal class KaFirNamedClassSymbol private constructor(
             }
         }
 
+    @OptIn(KtExperimentalApi::class)
+    override val isRichError: Boolean
+        get() = entryPointImplementation { backingPsi?.isRichError ?: firSymbol.isRichError }
+
     override val isExternal: Boolean
         get() = entryPointImplementation {
             backingPsi?.isExternalDeclaration ?: firSymbol.isEffectivelyExternal(analysisSession.firSession)
@@ -117,9 +121,6 @@ internal class KaFirNamedClassSymbol private constructor(
 
     override val isExpect: Boolean
         get() = entryPointImplementation { backingPsi?.isExpectDeclaration() ?: firSymbol.isExpect }
-
-    override val contextReceivers: List<KaContextReceiver>
-        get() = entryPointImplementation { emptyList() }
 
     override val companionObject: KaNamedClassSymbol?
         get() = entryPointImplementation {

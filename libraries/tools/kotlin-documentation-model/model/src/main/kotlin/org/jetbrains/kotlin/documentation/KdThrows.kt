@@ -14,5 +14,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class KdThrows(
     val classLikeId: KdElementId,
-    val documentation: KdDocumentation = KdDocumentation.EMPTY,
+    val documentation: List<KdDocumentationNode> = emptyList(),
 )

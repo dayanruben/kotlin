@@ -7,7 +7,6 @@ KaNamedClassSymbol:
   classId: ValueClassJvmInline
   classKind: CLASS
   companionObject: null
-  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false
@@ -15,6 +14,7 @@ KaNamedClassSymbol:
   isFun: false
   isInline: true
   isInner: false
+  isRichError: false
   isValue: true
   location: TOP_LEVEL
   modality: FINAL
