@@ -8,16 +8,19 @@ package org.jetbrains.kotlin.analysis.decompiler.psi
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.compiled.ClassFileDecompilers
+import com.intellij.psi.compiled.ClsStubBuilder
 import org.jetbrains.kotlin.analysis.decompiler.psi.file.KtClsFile
 import org.jetbrains.kotlin.analysis.decompiler.stub.file.ClsClassFinder
 import org.jetbrains.kotlin.analysis.decompiler.stub.file.ClsClassFinder.MultifileClassPartKindStrategy
 import org.jetbrains.kotlin.analysis.decompiler.stub.file.ClsKotlinBinaryClassCache
 import org.jetbrains.kotlin.analysis.decompiler.stub.file.KotlinClsStubBuilder
+import org.jetbrains.kotlin.psi.KtPlatformInterface
 
+@KtPlatformInterface
 class KotlinClassFileDecompiler : ClassFileDecompilers.Full() {
     override fun accepts(file: VirtualFile): Boolean = ClsKotlinBinaryClassCache.getInstance().isKotlinJvmCompiledFile(file)
 
-    override fun getStubBuilder(): KotlinClsStubBuilder = KotlinClsStubBuilder
+    override fun getStubBuilder(): ClsStubBuilder = KotlinClsStubBuilder
 
     override fun createFileViewProvider(file: VirtualFile, manager: PsiManager, physical: Boolean): KotlinDecompiledFileViewProvider {
         return KotlinDecompiledFileViewProvider(manager, file, physical) factory@{ provider ->

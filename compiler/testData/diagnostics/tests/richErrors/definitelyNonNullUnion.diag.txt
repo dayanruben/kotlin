@@ -1,0 +1,1 @@
+/definitelyNonNullUnion.kt:42:55: warning: Unnecessary non-null assertion (!!) on a non-null receiver of type 'T (of fun <T : NonError> nonNullBound) | E1'.

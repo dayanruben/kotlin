@@ -38,7 +38,7 @@ import org.jetbrains.kotlin.build.report.statistics.BuildStartParameters
 import org.jetbrains.kotlin.build.report.statistics.HttpReportParameters
 import org.jetbrains.kotlin.build.report.statistics.StatTag
 import org.jetbrains.kotlin.buildtools.api.SourcesChanges
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.BuildEventsListenerRegistryHolder
 import org.jetbrains.kotlin.gradle.plugin.StatisticsBuildFlowManager
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
@@ -265,11 +265,11 @@ abstract class BuildMetricsService : BuildService<BuildMetricsService.Parameters
 
                     it.parameters.httpParameters.set(
                         HttpReportParameters(
-                            httpSettings.url,
-                            httpSettings.user,
-                            httpSettings.password,
+                            url = httpSettings.url,
+                            user = httpSettings.user,
+                            password = httpSettings.password,
                             //for tests only
-                            httpSettings.useExecutorForHttpReport,
+                            useExecutor = httpSettings.useExecutorForHttpReport,
                         )
                     )
                     log.debug("Http report is enabled for ${httpSettings.url}")

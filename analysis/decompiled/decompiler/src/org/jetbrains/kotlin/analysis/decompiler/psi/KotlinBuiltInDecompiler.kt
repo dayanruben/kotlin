@@ -12,24 +12,28 @@ import org.jetbrains.kotlin.analysis.decompiler.stub.file.KotlinMetadataStubBuil
 import org.jetbrains.kotlin.metadata.ProtoBuf
 import org.jetbrains.kotlin.metadata.builtins.BuiltInsBinaryVersion
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.psi.KtIdeApi
+import org.jetbrains.kotlin.psi.KtPlatformInterface
 import org.jetbrains.kotlin.serialization.deserialization.METADATA_FILE_EXTENSION
 import org.jetbrains.kotlin.serialization.deserialization.builtins.BuiltInSerializerProtocol
 import org.jetbrains.kotlin.serialization.deserialization.getClassId
 import java.io.ByteArrayInputStream
 
+@KtPlatformInterface
 class KotlinBuiltInDecompiler : KotlinMetadataDecompiler() {
     override fun getStubBuilder(): KotlinMetadataStubBuilder = KotlinBuiltInMetadataStubBuilder
     override fun createFile(viewProvider: KotlinDecompiledFileViewProvider): KtDecompiledFile = KotlinBuiltinsDecompiledFile(viewProvider)
 }
 
+@KtIdeApi
 class BuiltInDefinitionFile(
     proto: ProtoBuf.PackageFragment,
     version: BuiltInsBinaryVersion,
     /**
      * Directory where the VirtualFile is situated. Can be null in the case when the builtin file is created in the air.
      */
-    val packageDirectory: VirtualFile?,
-    val isMetadata: Boolean,
+    private val packageDirectory: VirtualFile?,
+    private val isMetadata: Boolean,
     private val filterOutClassesExistingAsClassFiles: Boolean = true,
 ) : KotlinMetadataStubBuilder.FileWithMetadata.Compatible(proto, version, BuiltInSerializerProtocol) {
     override val classesToDecompile: List<ProtoBuf.Class>
@@ -51,6 +55,7 @@ class BuiltInDefinitionFile(
         return packageDirectory.findChild(realJvmClassFileName) == null
     }
 
+    @KtIdeApi
     companion object {
         @JvmOverloads
         fun read(

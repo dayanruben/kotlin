@@ -17,10 +17,12 @@ import org.jetbrains.kotlin.metadata.deserialization.MetadataVersion
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.ClassIdBasedLocality
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.psi.KtIdeApi
 import org.jetbrains.kotlin.utils.exceptions.rethrowIntellijPlatformExceptionIfNeeded
 
+@KtIdeApi
 object ClsClassFinder {
-    fun findMultifileClassParts(file: VirtualFile, classId: ClassId, partNames: List<String>): List<KotlinJvmBinaryClass> {
+    internal fun findMultifileClassParts(file: VirtualFile, classId: ClassId, partNames: List<String>): List<KotlinJvmBinaryClass> {
         val packageFqName = classId.packageFqName
         val partsFinder = DirectoryBasedClassFinder(file.parent!!, packageFqName)
 
@@ -94,6 +96,7 @@ object ClsClassFinder {
      *
      * @see isKotlinInternalCompiledFile
      */
+    @KtIdeApi
     enum class MultifileClassPartKindStrategy {
         /**
          * Treat it as internal

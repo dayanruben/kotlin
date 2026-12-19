@@ -5,14 +5,12 @@
 package org.jetbrains.dokka.transformers.documentation
 
 import org.jetbrains.dokka.DokkaConfiguration
-import org.jetbrains.dokka.InternalDokkaApi
 import org.jetbrains.dokka.model.*
 import org.jetbrains.dokka.model.properties.ExtraProperty
 import org.jetbrains.dokka.model.properties.MergeStrategy
 import org.jetbrains.dokka.model.properties.mergeExtras
 import org.jetbrains.dokka.plugability.DokkaContext
 import org.jetbrains.dokka.CoreExtensions
-import org.jetbrains.dokka.ExperimentalDokkaApi
 
 /**
  * Should NOT be used outside of Dokka itself, there are no guarantees
@@ -22,7 +20,6 @@ import org.jetbrains.dokka.ExperimentalDokkaApi
  * for a core extension [CoreExtensions.documentableMerger], which is needed
  * in modules that only have access to `dokka-core`.
  */
-@InternalDokkaApi
 internal class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerger {
     private val dependencyInfo = context.getDependencyInfo()
 
@@ -166,7 +163,7 @@ internal class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMe
         modifier = modifier + other.modifier,
         sourceSets = sourceSets + other.sourceSets,
         generics = merge(generics + other.generics) { tp1, tp2 -> tp1.mergeWith(tp2) },
-        contextParameters = @OptIn(ExperimentalDokkaApi::class) merge(this.contextParameters + other.contextParameters) { p1, p2 -> p1.mergeWith(p2) }
+        contextParameters = merge(this.contextParameters + other.contextParameters) { p1, p2 -> p1.mergeWith(p2) }
     ).mergeExtras(this, other)
 
     fun DProperty.mergeWith(other: DProperty): DProperty = copy(
@@ -180,7 +177,7 @@ internal class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMe
         getter = getter?.let { g -> other.getter?.let { g.mergeWith(it) } ?: g } ?: other.getter,
         setter = setter?.let { s -> other.setter?.let { s.mergeWith(it) } ?: s } ?: other.setter,
         generics = merge(generics + other.generics) { tp1, tp2 -> tp1.mergeWith(tp2) },
-        contextParameters = @OptIn(ExperimentalDokkaApi::class) merge(this.contextParameters + other.contextParameters) { p1, p2 -> p1.mergeWith(p2) }
+        contextParameters = merge(this.contextParameters + other.contextParameters) { p1, p2 -> p1.mergeWith(p2) }
     ).mergeExtras(this, other)
 
     private fun DClasslike.mergeWith(other: DClasslike): DClasslike = when {

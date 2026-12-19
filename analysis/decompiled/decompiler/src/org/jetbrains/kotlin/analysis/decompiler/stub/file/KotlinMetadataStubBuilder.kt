@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.metadata.deserialization.TypeTable
 import org.jetbrains.kotlin.metadata.deserialization.VersionRequirementTable
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.StandardClassIds
+import org.jetbrains.kotlin.psi.KtIdeApi
 import org.jetbrains.kotlin.serialization.SerializerExtensionProtocol
 import org.jetbrains.kotlin.serialization.deserialization.ClassDataFinder
 import org.jetbrains.kotlin.serialization.deserialization.ProtoBasedClassDataFinder
@@ -29,6 +30,7 @@ import org.jetbrains.kotlin.utils.exceptions.requireWithAttachment
 import org.jetbrains.kotlin.utils.exceptions.withVirtualFileEntry
 import java.io.IOException
 
+@KtIdeApi
 abstract class KotlinMetadataStubBuilder : ClsStubBuilder() {
     protected abstract val supportedFileType: FileType
     protected abstract val expectedBinaryVersion: BinaryVersion
@@ -42,7 +44,7 @@ abstract class KotlinMetadataStubBuilder : ClsStubBuilder() {
     /**
      * Whether the [file] is supported, so it might have a stub
      */
-    fun isSupported(file: VirtualFile): Boolean {
+    internal fun isSupported(file: VirtualFile): Boolean {
         val supportedType = supportedFileType
         return file.extension == supportedType.defaultExtension || file.fileType == supportedType
     }
@@ -125,9 +127,12 @@ abstract class KotlinMetadataStubBuilder : ClsStubBuilder() {
     protected open fun createCallableSource(file: FileWithMetadata.Compatible, filename: String): SourceElement? = null
     protected open fun classDataFinder(original: ClassDataFinder, file: VirtualFile): ClassDataFinder = original
 
+    @KtIdeApi
     sealed class FileWithMetadata {
+        @KtIdeApi
         class Incompatible(val version: BinaryVersion) : FileWithMetadata()
 
+        @KtIdeApi
         open class Compatible(
             val proto: ProtoBuf.PackageFragment,
             val version: BinaryVersion,

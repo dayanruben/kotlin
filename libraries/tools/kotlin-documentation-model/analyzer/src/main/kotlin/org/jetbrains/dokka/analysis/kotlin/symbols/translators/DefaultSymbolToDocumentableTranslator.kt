@@ -13,7 +13,6 @@ import org.jetbrains.dokka.analysis.java.util.PsiHelper
 import org.jetbrains.dokka.analysis.kotlin.symbols.plugin.*
 import com.intellij.psi.util.PsiLiteralUtil
 import org.jetbrains.dokka.DokkaConfiguration
-import org.jetbrains.dokka.ExperimentalDokkaApi
 import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.analysis.java.BreakingAbstractionKotlinLightMethodChecker
 import org.jetbrains.dokka.analysis.java.JavaAnalysisPlugin
@@ -23,7 +22,11 @@ import org.jetbrains.dokka.analysis.java.util.PsiDocumentableSource
 import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.KdDocumentationExtra
 import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.getGenerateJavaDocDocumentationFrom
 import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.getKdDocumentationFrom
+import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.getKdModuleDocumentationFrom
+import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.getKdPackageDocumentationFrom
 import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.toKdDocumentationExtra
+import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.moduledocs.ModuleAndPackageDocumentationFragment
+import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.moduledocs.parseModuleAndPackageDocumentationFragments
 import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.getGeneratedKDocDocumentationFrom
 import org.jetbrains.dokka.analysis.kotlin.symbols.services.KtPsiDocumentableSource
 import org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.getJavaDocDocumentationFrom
@@ -117,6 +120,11 @@ internal class DokkaSymbolVisitor(
         SyntheticElementDocumentationProvider(it, analysisContext.getModule(sourceSet).project)
     }
 
+    /** The Markdown fragments of the module and package documentation from the `includes` files. */
+    private val includesFragments: List<ModuleAndPackageDocumentationFragment> by lazy {
+        sourceSet.includes.flatMap { parseModuleAndPackageDocumentationFragments(it) }
+    }
+
     private fun <T> T.toSourceSetDependent() = if (this != null) mapOf(sourceSet to this) else emptyMap()
 
     private fun <T : KaSymbol> Sequence<T>.filterSymbolsInSourceSet(
@@ -164,7 +172,11 @@ internal class DokkaSymbolVisitor(
                 packages = packages,
                 documentation = emptyMap(),
                 expectPresentInSet = null,
-                sourceSets = setOf(sourceSet)
+                sourceSets = setOf(sourceSet),
+                extra = PropertyContainer.withAll(
+                    getKdModuleDocumentationFrom(moduleName, includesFragments)
+                        ?.toSourceSetDependent()?.toKdDocumentationExtra()
+                ),
             )
         }
     }
@@ -198,12 +210,15 @@ internal class DokkaSymbolVisitor(
             .filter { it.psi?.containingFile !in ancestorKtFiles }
             .map { visitTypeAliasSymbol(it, dri) }
 
-        val packageInfo = moduleJavaFiles.singleOrNull { it.name == "package-info.java" }
+        val packageInfo = moduleJavaFiles.singleOrNull {
+            it.name == "package-info.java" && it.packageName == packageSymbol.fqName.asString()
+        }
         val documentation = packageInfo?.let {
             javadocParser?.parseDocumentation(it, sourceSet).toSourceSetDependent()
         }.orEmpty()
 
         val packageAnnotations = packageInfo?.packageStatement?.annotationList?.annotations
+        val packageFqName = packageSymbol.fqName.asString()
 
         return DPackage(
             dri = dri,
@@ -214,7 +229,9 @@ internal class DokkaSymbolVisitor(
             documentation = documentation,
             sourceSets = setOf(sourceSet),
             extra = PropertyContainer.withAll(
-                psiHelper.convertAnnotations(packageAnnotations?.toList().orEmpty()).toSourceSetDependent().toAnnotations()
+                psiHelper.convertAnnotations(packageAnnotations?.toList().orEmpty()).toSourceSetDependent().toAnnotations(),
+                getKdPackageDocumentationFrom(packageFqName, includesFragments, packageInfo)
+                    ?.toSourceSetDependent()?.toKdDocumentationExtra(),
             )
         )
     }
@@ -653,7 +670,7 @@ internal class DokkaSymbolVisitor(
                                 // a property can be from a constructor of a super class
                                 inheritedFrom == null
                     }?.let { IsAlsoParameter(listOf(sourceSet)) },
-                    @OptIn(ExperimentalDokkaApi::class) IsCompanion.takeIf { @OptIn(KaExperimentalApi::class) propertySymbol.isCompanion },
+                    IsCompanion.takeIf { @OptIn(KaExperimentalApi::class) propertySymbol.isCompanion },
                     kdDocumentationExtraFrom(propertySymbol),
                 )
             )
@@ -694,7 +711,7 @@ internal class DokkaSymbolVisitor(
                     inheritedFrom?.let { InheritedMember(it.toSourceSetDependent()) },
                     // non-final java property should be var
                     takeUnless { javaFieldSymbol.isVal }?.let { IsVar },
-                    @OptIn(ExperimentalDokkaApi::class) IsCompanion.takeIf { @OptIn(KaExperimentalApi::class) javaFieldSymbol.isCompanion },
+                    IsCompanion.takeIf { @OptIn(KaExperimentalApi::class) javaFieldSymbol.isCompanion },
                     kdDocumentationExtraFrom(javaFieldSymbol),
                 )
             )
@@ -878,7 +895,7 @@ internal class DokkaSymbolVisitor(
                         ?.toSourceSetDependent()?.toAnnotations(),
                     ObviousMember.takeIf { isObvious(functionSymbol, inheritedFrom) },
                     getCheckedExceptions(functionSymbol),
-                    @OptIn(ExperimentalDokkaApi::class) IsCompanion.takeIf { @OptIn(KaExperimentalApi::class) functionSymbol.isCompanion },
+                    IsCompanion.takeIf { @OptIn(KaExperimentalApi::class) functionSymbol.isCompanion },
                     kdDocumentationExtraFrom(functionSymbol),
                 )
             )
@@ -918,7 +935,7 @@ internal class DokkaSymbolVisitor(
         index: Int, contextParameterSymbol: KaContextParameterSymbol, dri: DRI,
     ): DParameter {
         return DParameter(
-            dri = dri.copy(target = @OptIn(ExperimentalDokkaApi::class) PointingToContextParameters(index)),
+            dri = dri.copy(target = PointingToContextParameters(index)),
             name = if (contextParameterSymbol.name == UNDERSCORE_FOR_UNUSED_VAR) "_" else contextParameterSymbol.name.asString(),
             type = toBoundFrom(contextParameterSymbol.returnType, contextParameterSymbol),
             expectPresentInSet = null,

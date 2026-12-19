@@ -113,7 +113,7 @@ configurations.embedded.configure {
 dependencies {
     commonApi(platform(project(":kotlin-gradle-plugins-bom")))
     commonApi(project(":kotlin-gradle-plugin-api"))
-    commonApi(project(":libraries:tools:gradle:fus-statistics-gradle-plugin"))
+    commonApi(project(":gradle:fus-statistics-gradle-plugin"))
 
     for (compilerRuntimeDependency in unpublishedCompilerRuntimeDependencies) {
         commonCompileOnly(project(compilerRuntimeDependency)) { isTransitive = false }
@@ -223,8 +223,8 @@ dependencies {
     commonCompileOnly(libs.apache.commons.compress)
     embedded(libs.apache.commons.compress)
 
-    // Adding workaround KT-57317 for Gradle versions where Kotlin runtime <1.8.0
-    "mainEmbedded"(project(":kotlin-build-tools-enum-compat"))
+    // Stdlib declarations that may be missing in the Kotlin runtime bundled with Gradle
+    "mainEmbedded"(project(":kotlin-stdlib-compat"))
 
     commonCompileOnly(libs.bouncycastle.bcpkix.jdk18on)
     commonCompileOnly(libs.bouncycastle.bcpg.jdk18on)

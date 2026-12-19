@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.buildtools.internal.jvm.JvmPlatformToolchainImpl
 import org.jetbrains.kotlin.buildtools.internal.konan.NativePlatformToolchainImpl
 import org.jetbrains.kotlin.buildtools.internal.metadata.KotlinMetadataPlatformToolchainImpl
 import org.jetbrains.kotlin.buildtools.internal.wasm.WasmPlatformToolchainImpl
+import org.jetbrains.kotlin.cli.jvm.compiler.CompilerRuntimeHandle
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import java.util.concurrent.*
@@ -31,10 +32,14 @@ private const val PROPERTY_CLASSLOADERS_CACHE_SIZE = "kotlin.buildtools.classloa
 
 internal class KotlinToolchainsImpl : KotlinToolchains {
     val toolchains: ConcurrentHashMap<Class<*>, KotlinToolchains.Toolchain> = ConcurrentHashMap()
-    val classloadersCache = LruClassLoadersCache(
-        System.getProperty(PROPERTY_CLASSLOADERS_CACHE_SIZE)?.toIntOrNull() ?: DEFAULT_CLASSLOADERS_CACHE_SIZE,
-        this::class.java.classLoader
-    )
+    val classloadersCache = try {
+        LruClassLoadersCache(
+            System.getProperty(PROPERTY_CLASSLOADERS_CACHE_SIZE)?.toIntOrNull() ?: DEFAULT_CLASSLOADERS_CACHE_SIZE,
+            this::class.java.classLoader
+        )
+    } catch (_: NoClassDefFoundError) { // BTA is still used in some environments (IJ plugin) without compiler-embeddable and missing Guava
+        null
+    }
 
     override fun <T : KotlinToolchains.Toolchain> getToolchain(type: Class<T>): T {
         @Suppress("UNCHECKED_CAST")
@@ -82,7 +87,7 @@ internal class KotlinToolchainsImpl : KotlinToolchains {
     private class BuildSessionImpl(
         override val kotlinToolchains: KotlinToolchainsImpl,
         override val projectId: ProjectId,
-        val classloadersCache: LruClassLoadersCache,
+        val classloadersCache: LruClassLoadersCache?,
     ) : KotlinToolchains.BuildSession {
         private val closeableGuard = CloseableGuard(this)
         private val sessionIsAliveFlagFile = lazy { createSessionIsAliveFlagFile() }
@@ -93,14 +98,14 @@ internal class KotlinToolchainsImpl : KotlinToolchains {
         private val daemonConnectionRegistry = DaemonConnectionRegistry(sessionIsAliveFlagFile)
 
         /**
-         * Pins the shared application environment to this session so it is reused across build operations and
-         * disposed when the session ends (see [close]).
+         * Holds the shared compiler runtime for this session, so it is reused across build operations and released,
+         * with the open libraries, when the session ends (see [close]).
          *
-         * Initialized lazily on the first in-process operation that uses the environment (see
-         * [BuildOperationImpl.usesApplicationEnvironment]).
+         * Acquired lazily on the first in-process operation that uses the runtime (see
+         * [BuildOperationImpl.usesSharedCompilerRuntime]).
          */
-        private val applicationEnvironmentPin: Lazy<AutoCloseable> = lazy {
-            ApplicationEnvironmentPinProvider.create()
+        private val compilerRuntime: Lazy<CompilerRuntimeHandle> = lazy {
+            CompilerRuntimeHandle.acquire("BTA build session compiler runtime")
         }
 
         override fun <R> executeOperation(operation: BuildOperation<R>): R {
@@ -126,10 +131,10 @@ internal class KotlinToolchainsImpl : KotlinToolchains {
                 )
             }
             return if (executionPolicy is ExecutionPolicy.InProcess) {
-                // For an operation that uses the shared application environment, pin it just before, so that it is kept
+                // For an operation that uses the shared compiler runtime, hold it just before, so that it is kept
                 // alive for reuse by subsequent operations and only disposed when the session ends.
-                if (operation.usesApplicationEnvironment) {
-                    val _ = applicationEnvironmentPin.value
+                if (operation.usesSharedCompilerRuntime) {
+                    val _ = compilerRuntime.value
                 }
                 unwrapExecutionException(executor.submit(operationBody))
             } else {
@@ -151,8 +156,8 @@ internal class KotlinToolchainsImpl : KotlinToolchains {
 
         override fun close() {
             closeableGuard.close {
-                if (applicationEnvironmentPin.isInitialized()) {
-                    applicationEnvironmentPin.value.close()
+                if (compilerRuntime.isInitialized()) {
+                    compilerRuntime.value.close()
                 }
                 if (executorDelegate.isInitialized()) {
                     executor.shutdown()
@@ -181,5 +186,5 @@ internal sealed interface BtaApiVersion {
 
 internal class ExecutionContext(
     val classloadersCache: LruClassLoadersCache?,
-    val daemonConnectionRegistry: DaemonConnectionRegistry
+    val daemonConnectionRegistry: DaemonConnectionRegistry,
 )

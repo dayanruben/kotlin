@@ -17,10 +17,13 @@ import org.jetbrains.kotlin.load.kotlin.header.KotlinClassHeader
 import org.jetbrains.kotlin.metadata.deserialization.MetadataVersion
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.psi.KtIdeApi
 import org.jetbrains.kotlin.utils.exceptions.rethrowIntellijPlatformExceptionIfNeeded
 import java.lang.ref.SoftReference
 
+@KtIdeApi
 class ClsKotlinBinaryClassCache {
+    @KtIdeApi
     class KotlinBinaryClassHeaderData(
         val classId: ClassId,
         val kind: KotlinClassHeader.Kind,
@@ -32,12 +35,12 @@ class ClsKotlinBinaryClassCache {
             get() = packageName?.let(::FqName) ?: classId.packageFqName
     }
 
-    data class KotlinBinaryData(val isKotlinBinary: Boolean, val timestamp: Long, val headerData: KotlinBinaryClassHeaderData?)
+    private data class KotlinBinaryData(val isKotlinBinary: Boolean, val timestamp: Long, val headerData: KotlinBinaryClassHeaderData?)
 
     /**
      * Checks if this file is a compiled Kotlin class file (not necessarily ABI-compatible with the current plugin)
      */
-    fun isKotlinJvmCompiledFile(file: VirtualFile, fileContent: ByteArray? = null): Boolean {
+    internal fun isKotlinJvmCompiledFile(file: VirtualFile, fileContent: ByteArray? = null): Boolean {
         if (file.extension != JavaClassFileType.INSTANCE!!.defaultExtension) {
             return false
         }
@@ -49,7 +52,7 @@ class ClsKotlinBinaryClassCache {
         return kotlinJvmBinaryClass(file, fileContent, MetadataVersion.INSTANCE, binaryFromCache?.isKotlinBinary) != null
     }
 
-    fun getKotlinBinaryClass(file: VirtualFile, fileContent: ByteArray? = null): KotlinJvmBinaryClass? {
+    internal fun getKotlinBinaryClass(file: VirtualFile, fileContent: ByteArray? = null): KotlinJvmBinaryClass? {
         val cached = getKotlinBinaryFromCache(file)
         if (cached != null && !cached.isKotlinBinary) {
             return null
@@ -152,6 +155,7 @@ class ClsKotlinBinaryClassCache {
         return null
     }
 
+    @KtIdeApi
     companion object {
         fun getInstance(): ClsKotlinBinaryClassCache =
             ApplicationManager.getApplication().getService(ClsKotlinBinaryClassCache::class.java)

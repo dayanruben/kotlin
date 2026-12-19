@@ -4,7 +4,6 @@
 
 package org.jetbrains.dokka.links
 
-import org.jetbrains.dokka.ExperimentalDokkaApi
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeInfo.Id.CLASS
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -88,7 +87,6 @@ internal data class Callable(
     val name: String,
     val receiver: TypeReference? = null,
     val params: List<TypeReference>,
-    @property:ExperimentalDokkaApi
     val contextParameters: List<TypeReference> = emptyList(),
     val isProperty: Boolean = false,
     /**
@@ -102,7 +100,6 @@ internal data class Callable(
      *
      * @see org.jetbrains.dokka.model.IsCompanion
      */
-    @property:ExperimentalDokkaApi
     val isCompanion: Boolean = false,
 ) {
     init {
@@ -111,54 +108,6 @@ internal data class Callable(
             { "Callable $name is property, but has the following parameters: $params" })
 
     }
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    constructor(
-        name: String,
-        receiver: TypeReference? = null,
-        params: List<TypeReference>
-    ) : this(name, receiver, params, emptyList())
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    fun copy(
-        name: String = this.name,
-        receiver: TypeReference? = this.receiver,
-        params: List<TypeReference> = this.params
-    ): Callable = Callable(name, receiver, params)
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    constructor(
-        name: String,
-        receiver: TypeReference? = null,
-        params: List<TypeReference>,
-        contextParameters: List<TypeReference>,
-    ) : this(name, receiver, params, contextParameters)
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    fun copy(
-        name: String = this.name,
-        receiver: TypeReference? = this.receiver,
-        params: List<TypeReference> = this.params,
-        contextParameters: List<TypeReference>
-    ): Callable = Callable(name, receiver, params, contextParameters)
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    constructor(
-        name: String,
-        receiver: TypeReference? = null,
-        params: List<TypeReference>,
-        contextParameters: List<TypeReference>,
-        isProperty: Boolean,
-    ) : this(name, receiver, params, contextParameters, isProperty, isCompanion = false)
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    fun copy(
-        name: String = this.name,
-        receiver: TypeReference? = this.receiver,
-        params: List<TypeReference> = this.params,
-        contextParameters: List<TypeReference>,
-        isProperty: Boolean,
-    ): Callable = Callable(name, receiver, params, contextParameters, isProperty, isCompanion = false)
 
     fun signature(): String {
         /**
@@ -169,12 +118,12 @@ internal data class Callable(
          * The `static` marker is appended only when [isCompanion] is `true` to preserve the existing
          * signature of regular instance callables.
          */
-        val contextParameters = @OptIn(ExperimentalDokkaApi::class) contextParameters
+        val contextParameters = contextParameters
         val base = if (contextParameters.isNotEmpty())
             "${contextParameters.joinToString("#")}#${receiver?.toString().orEmpty()}#${params.joinToString("#")}"
         else
             "${receiver?.toString().orEmpty()}#${params.joinToString("#")}"
-        return if (@OptIn(ExperimentalDokkaApi::class) isCompanion) "$base/companion" else base
+        return if (isCompanion) "$base/companion" else base
     }
 
     companion object
@@ -193,17 +142,6 @@ internal data class TypeParam(
     val bounds: List<TypeReference>,
     val name: String,
 ) : TypeReference() {
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    constructor(
-        bounds: List<TypeReference>,
-    ) : this(bounds, "")
-
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    fun copy(
-        bounds: List<TypeReference>
-    ): TypeParam = copy(bounds = bounds, name = name)
 
     /**
      * Custom `toString` with no `name` parameter to keep compatibility of
@@ -254,12 +192,11 @@ internal data class PointingToCallableParameters(val parameterIndex: Int) : DriT
     override fun toString(): String = "PointingToCallableParameters($parameterIndex)"
 }
 
-@ExperimentalDokkaApi
 internal data class PointingToContextParameters(val parameterIndex: Int) : DriTarget() {
     override fun toString(): String = "PointingToContextParameters($parameterIndex)"
 }
 
-internal fun DriTarget.nextTarget(): DriTarget = @OptIn(ExperimentalDokkaApi::class) when (this) {
+internal fun DriTarget.nextTarget(): DriTarget = when (this) {
     is PointingToGenericParameters -> PointingToGenericParameters(this.parameterIndex + 1)
     is PointingToCallableParameters -> PointingToCallableParameters(this.parameterIndex + 1)
     is PointingToContextParameters -> PointingToCallableParameters(this.parameterIndex + 1)

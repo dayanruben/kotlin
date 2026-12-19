@@ -372,8 +372,8 @@ include(
 
 include(":gradle:generators:native-cache-kotlin-version")
 project(":gradle:generators:native-cache-kotlin-version").projectDir =
-    File("$rootDir/libraries/tools/gradle/generators/native-cache-kotlin-version")
-project(":gradle:generators").projectDir = File("$rootDir/libraries/tools/gradle/generators")
+    File("$rootDir/build-tools/gradle/generators/native-cache-kotlin-version")
+project(":gradle:generators").projectDir = File("$rootDir/build-tools/gradle/generators")
 
 include(
     ":kotlin-script-runtime",
@@ -404,7 +404,7 @@ include(
     ":tools:kotlinp-klib",
     ":tools:stats-analyser",
     ":tools:kotlin-documentation-model:model",
-    ":kotlin-build-tools-enum-compat",
+    ":kotlin-stdlib-compat",
     ":kotlin-gradle-compiler-types",
     ":kotlin-gradle-plugin-api",
     ":kotlin-gradle-plugin-annotations",
@@ -433,7 +433,7 @@ include(
     ":gradle:documentation",
     ":gradle:gradle-warnings-detector",
     ":gradle:kotlin-compiler-args-properties",
-    ":libraries:tools:gradle:fus-statistics-gradle-plugin",
+    ":gradle:fus-statistics-gradle-plugin",
     ":kotlin-tooling-metadata",
     ":kotlin-tooling-core",
     ":kotlin-ic-event-report",
@@ -941,7 +941,7 @@ project(":tools:kotlinp").projectDir = File("$rootDir/libraries/tools/kotlinp")
 project(":tools:kotlinp-jvm").projectDir = File("$rootDir/libraries/tools/kotlinp/jvm")
 project(":tools:kotlinp-klib").projectDir = File("$rootDir/libraries/tools/kotlinp/klib")
 project(":tools:stats-analyser").projectDir = File("$rootDir/libraries/tools/stats-analyser")
-project(":kotlin-build-tools-enum-compat").projectDir = File("$rootDir/libraries/tools/kotlin-build-tools-enum-compat")
+project(":kotlin-stdlib-compat").projectDir = File("$rootDir/libraries/tools/kotlin-stdlib-compat")
 project(":kotlin-gradle-compiler-types").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-compiler-types")
 project(":kotlin-gradle-plugin-api").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-plugin-api")
 project(":kotlin-gradle-plugin-annotations").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-plugin-annotations")
@@ -958,7 +958,7 @@ project(":kotlin-gradle-statistics:metric-helpers-generator").projectDir =
     File("$rootDir/libraries/tools/kotlin-gradle-statistics/metric-helpers-generator")
 project(":kotlin-gradle-build-metrics").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-build-metrics")
 project(":kotlin-gradle-plugin").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-plugin")
-project(":gradle:kotlin-gradle-ecosystem-plugin").projectDir = File("$rootDir/libraries/tools/gradle/kotlin-gradle-ecosystem-plugin")
+project(":gradle:kotlin-gradle-ecosystem-plugin").projectDir = File("$rootDir/build-tools/gradle/kotlin-gradle-ecosystem-plugin")
 project(":kotlin-gradle-plugin-tcs-android").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-plugin-tcs-android")
 project(":kotlin-gradle-plugin-test-utils-embeddable").projectDir =
     File("$rootDir/libraries/tools/kotlin-gradle-plugin-test-utils-embeddable")
@@ -968,10 +968,11 @@ project(":kotlin-gradle-plugin-integration-tests").projectDir = File("$rootDir/l
 project(":kotlin-gradle-plugins-bom").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-plugins-bom")
 project(":kotlin-gradle-plugin-test-coverage").projectDir = File("$rootDir/libraries/tools/kotlin-gradle-plugin-test-coverage")
 project(":kotlin-privacy-manifests-plugin").projectDir = File("$rootDir/libraries/tools/kotlin-privacy-manifests-plugin")
-project(":gradle:android-test-fixes").projectDir = File("$rootDir/libraries/tools/gradle/android-test-fixes")
-project(":gradle:documentation").projectDir = File("$rootDir/libraries/tools/gradle/documentation")
-project(":gradle:gradle-warnings-detector").projectDir = File("$rootDir/libraries/tools/gradle/gradle-warnings-detector")
-project(":gradle:kotlin-compiler-args-properties").projectDir = File("$rootDir/libraries/tools/gradle/kotlin-compiler-args-properties")
+project(":gradle:android-test-fixes").projectDir = File("$rootDir/build-tools/gradle/tests/android-test-fixes")
+project(":gradle:documentation").projectDir = File("$rootDir/build-tools/gradle/documentation")
+project(":gradle:gradle-warnings-detector").projectDir = File("$rootDir/build-tools/gradle/tests/gradle-warnings-detector")
+project(":gradle:kotlin-compiler-args-properties").projectDir = File("$rootDir/build-tools/gradle/tests/kotlin-compiler-args-properties")
+project(":gradle:fus-statistics-gradle-plugin").projectDir = File("$rootDir/build-tools/gradle/fus-statistics-gradle-plugin")
 project(":kotlin-tooling-metadata").projectDir = File("$rootDir/libraries/tools/kotlin-tooling-metadata")
 project(":kotlin-tooling-core").projectDir = File("$rootDir/libraries/tools/kotlin-tooling-core")
 project(":kotlin-ic-event-report").projectDir = File("$rootDir/libraries/tools/kotlin-ic-event-report")

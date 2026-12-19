@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.psi
 
 import com.intellij.lang.ASTNode
 import com.intellij.psi.PsiElement
+import com.intellij.psi.stubs.StubElement
 import org.jetbrains.kotlin.KtNodeTypes
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.psiUtil.isLegacyContractPresentPsiCheck
@@ -27,13 +28,18 @@ import org.jetbrains.kotlin.psi.stubs.KotlinPropertyAccessorStub
  * Note: this class is not intended to be extended and is marked `open` solely for backward compatibility.
  */
 @SubclassOptInRequired(KtImplementationDetail::class)
-open class KtPropertyAccessor : KtDeclarationStub<KotlinPropertyAccessorStub>, KtDeclarationWithBody, KtModifierListOwner,
+open class KtPropertyAccessor : KtDeclarationStub<StubElement<KtPropertyAccessor>>, KtDeclarationWithBody, KtModifierListOwner,
     KtDeclarationWithInitializer, KtDeclarationWithReturnType {
     @KtImplementationDetail
     constructor(node: ASTNode) : super(node)
 
+    @OptIn(KtIdeApi::class)
     @KtImplementationDetail
     constructor(stub: KotlinPropertyAccessorStub) : super(stub, KtNodeTypes.PROPERTY_ACCESSOR)
+
+    @OptIn(KtIdeApi::class)
+    @KtImplementationDetail
+    protected override fun getKotlinGreenStub(): KotlinPropertyAccessorStub? = greenStub as KotlinPropertyAccessorStub?
 
     override fun <R, D> accept(visitor: KtVisitor<R, D>, data: D): R =
         visitor.visitPropertyAccessor(this, data)
@@ -41,9 +47,10 @@ open class KtPropertyAccessor : KtDeclarationStub<KotlinPropertyAccessorStub>, K
     /**
      * `true` if this accessor is a getter (`get`).
      */
+    @OptIn(KtIdeApi::class)
     open val isGetter: Boolean
         get() {
-            greenStub?.let {
+            kotlinGreenStub?.let {
                 return it.isGetter
             }
             return findChildByType<PsiElement>(KtTokens.GET_KEYWORD) != null
@@ -52,9 +59,10 @@ open class KtPropertyAccessor : KtDeclarationStub<KotlinPropertyAccessorStub>, K
     /**
      * `true` if this accessor is a setter (`set`).
      */
+    @OptIn(KtIdeApi::class)
     open val isSetter: Boolean
         get() {
-            greenStub?.let {
+            kotlinGreenStub?.let {
                 return !it.isGetter
             }
             return findChildByType<PsiElement>(KtTokens.SET_KEYWORD) != null
@@ -77,8 +85,9 @@ open class KtPropertyAccessor : KtDeclarationStub<KotlinPropertyAccessorStub>, K
     override fun getValueParameters(): List<KtParameter> =
         listOfNotNull(parameter)
 
+    @OptIn(KtIdeApi::class)
     override fun getBodyExpression(): KtExpression? {
-        val stub = greenStub
+        val stub = kotlinGreenStub
         if (stub != null) {
             if (!stub.hasBody) return null
 
@@ -88,23 +97,26 @@ open class KtPropertyAccessor : KtDeclarationStub<KotlinPropertyAccessorStub>, K
         return findChildByClass(KtExpression::class.java)
     }
 
+    @OptIn(KtIdeApi::class)
     override fun getBodyBlockExpression(): KtBlockExpression? {
-        greenStub?.let {
+        kotlinGreenStub?.let {
             if (!(it.hasNoExpressionBody && it.hasBody)) return null
         }
 
         return findChildByClass(KtExpression::class.java) as? KtBlockExpression
     }
 
+    @OptIn(KtIdeApi::class)
     override fun hasBlockBody(): Boolean {
-        greenStub?.let {
+        kotlinGreenStub?.let {
             return it.hasNoExpressionBody
         }
         return equalsToken == null
     }
 
+    @OptIn(KtIdeApi::class)
     override fun hasBody(): Boolean {
-        greenStub?.let {
+        kotlinGreenStub?.let {
             return it.hasBody
         }
         return getBodyExpression() != null
@@ -144,9 +156,9 @@ open class KtPropertyAccessor : KtDeclarationStub<KotlinPropertyAccessorStub>, K
     override fun getTextOffset(): Int =
         namePlaceholder.textRange.startOffset
 
-    @OptIn(KtImplementationDetail::class)
+    @OptIn(KtImplementationDetail::class, KtIdeApi::class)
     override fun mayHaveContract(): Boolean {
-        greenStub?.let {
+        kotlinGreenStub?.let {
             return it.mayHaveContract
         }
         return isLegacyContractPresentPsiCheck()
