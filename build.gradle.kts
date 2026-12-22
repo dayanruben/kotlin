@@ -380,6 +380,7 @@ tasks {
     }
 
     testLifecycleTask("jvmCompilerTest", QualityGate.Master) {
+        dependsOn(":compiler:jvm.tests:test")
         dependsOn(":compiler:tests-common-new:test")
         dependsOn(":compiler:tests-java8:test")
     }
@@ -693,6 +694,7 @@ tasks {
         dependsOn(":libraries:tools:abi-validation:abi-tools-api:check")
         dependsOn(":libraries:tools:abi-validation:abi-tools-embeddable:check")
         dependsOn(":libraries:tools:abi-validation:abi-tools-tests:check")
+        dependsOn(":build-tools:libraries:native-host:check")
     }
 
     val examplesTest = testLifecycleTask("examplesTest", QualityGate.Master) {
