@@ -1,0 +1,18 @@
+fragment main
+constructor() [sample/Test/Test/#/PointingToDeclaration/].documentation:
+[
+  {
+    "kind": "sample",
+    "language": "",
+    "text": "public class Example {\n    public void method1() {\n        String text = \"hello\";\n        int count = 42;\n    }\n    private void method2() {\n        System.out.println(\"test1\");\n        System.out.println(\"test2\");\n        System.out.println(\"test3\");\n    }\n}"
+  }
+]
+
+class Test [sample/Test///PointingToDeclaration/].documentation:
+[
+  {
+    "kind": "sample",
+    "language": "",
+    "text": "public class Example {\n    public void method1() {\n        String text = \"hello\";\n        int count = 42;\n    }\n    private void method2() {\n        System.out.println(\"test1\");\n        System.out.println(\"test2\");\n        System.out.println(\"test3\");\n    }\n}"
+  }
+]

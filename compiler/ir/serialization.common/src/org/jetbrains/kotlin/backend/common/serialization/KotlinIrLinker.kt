@@ -29,7 +29,6 @@ import org.jetbrains.kotlin.ir.util.IdSignature
 import org.jetbrains.kotlin.ir.util.KotlinMangler
 import org.jetbrains.kotlin.ir.util.ModuleVisibilityProvider
 import org.jetbrains.kotlin.ir.util.SymbolTable
-import org.jetbrains.kotlin.ir.util.canBeReferencedFromOtherFiles
 import org.jetbrains.kotlin.ir.util.render
 import org.jetbrains.kotlin.ir.util.toIdSignature
 import org.jetbrains.kotlin.library.KotlinLibrary
@@ -89,21 +88,20 @@ abstract class KotlinIrLinker(
 
     protected val fileLocalSymbolProvider = object : FileLocalSymbolProvider {
         override fun referenceSimpleFunction(file: IrFile, signature: IdSignature.FileLocalSignature): IrSimpleFunctionSymbol =
-            referenceCallable(file, signature, BinarySymbolData.SymbolKind.FUNCTION_SYMBOL) as IrSimpleFunctionSymbol
+            referenceCallable(file, signature and FUNCTION_SYMBOL) as IrSimpleFunctionSymbol
 
         override fun referenceProperty(file: IrFile, signature: IdSignature.FileLocalSignature): IrPropertySymbol =
-            referenceCallable(file, signature, BinarySymbolData.SymbolKind.PROPERTY_SYMBOL) as IrPropertySymbol
+            referenceCallable(file, signature and PROPERTY_SYMBOL) as IrPropertySymbol
 
         private fun referenceCallable(
             file: IrFile,
-            signature: IdSignature.FileLocalSignature,
-            symbolKind: BinarySymbolData.SymbolKind,
+            signatureAndKind: SignatureAndKind,
         ): IrSymbol {
             val moduleDeserializer = firstNotNullOfModuleDeserializersOrNull(file.packageFqName) { moduleDeserializer ->
                 moduleDeserializer.fileDeserializers[file]
             } ?: error("No file deserializer found for file: ${file.render()}")
 
-            return moduleDeserializer.symbolDeserializer.deserializeSymbolWithOwnerInCurrentFile(signature, symbolKind)
+            return moduleDeserializer.symbolDeserializer.deserializeSymbolWithOwnerInCurrentFile(signatureAndKind)
         }
     }
 
@@ -128,43 +126,6 @@ abstract class KotlinIrLinker(
     private val triedToDeserializeDeclarationForSymbol = hashSetOf<IrSymbol>()
 
     abstract val partialLinkageSupport: PartialLinkageSupportForLinker
-
-    open val moduleDependencyTracker: IrModuleDependencyTracker get() = IrModuleDependencyTracker.DISABLED
-
-    // TODO(KT-90301): Drop this function. Call `KotlinIrLinker.findAndEnqueueSymbolOrUnbound()` instead!
-    @IrLinkerInternalApi
-    fun deserializeOrReturnUnboundIrSymbolIfPartialLinkageEnabled(
-        idSignature: IdSignature,
-        symbolKind: BinarySymbolData.SymbolKind,
-        moduleDeserializer: IrModuleDeserializer,
-    ): IrSymbol {
-        state.checkInitializationCompleted()
-
-        check(idSignature.canBeReferencedFromOtherFiles) {
-            "An attempt to run a lookup in IR linker for a signature that is supposed to be limited to the single file: ${idSignature::class.java.simpleName}, ${idSignature.render()}"
-        }
-
-        val signatureAndKind = SignatureAndKind(idSignature, symbolKind)
-
-        val symbol = firstNotNullOfModuleDeserializersOrNull(signatureAndKind.packageFqName) { moduleDeserializerContainingSearchedSymbol ->
-            val symbol: IrSymbol = moduleDeserializerContainingSearchedSymbol.findAndEnqueueSymbolOrNull(signatureAndKind)
-                ?: // Not found. Continue lookup with the next module deserializer.
-                return@firstNotNullOfModuleDeserializersOrNull null
-
-            // Note: This is a workaround that we need to maintain temporarily until signature indices are implemented for
-            // Kotlin/JS and Kotlin/Wasm (KT-89836) and the topo-sorting method is switched to KLIB DAG (KT-90301).
-            if (moduleDependencyTracker !== IrModuleDependencyTracker.DISABLED) {
-                moduleDependencyTracker.trackDependency(
-                    fromModule = moduleDeserializer.moduleFragment,
-                    toModule = moduleDeserializerContainingSearchedSymbol.moduleFragment
-                )
-            }
-
-            symbol
-        }
-
-        return symbol ?: referenceDeserializedSymbol(symbolTable, signatureAndKind)
-    }
 
     /**
      * Applies the given [transformer] to module deserializers that may define declarations in the package [packageFqName]
@@ -235,21 +196,21 @@ abstract class KotlinIrLinker(
     }
 
     /**
-     * Looks up the symbol with the given [signature] and [kind] in the modules known to this linker
+     * Looks up the symbol with the given [SignatureAndKind.signature] and [SignatureAndKind.kind] in the modules known to this linker
      * and schedules the corresponding declaration for deserialization.
      *
-     * The symbol is taken from the first module that contains [signature].
+     * The symbol is taken from the first module that contains [SignatureAndKind].
      * Whether the declaration is already deserialized when this function returns depends on the linkage phase:
      * - Before [finalizeIrLinkage]: the declaration is only put into the deserialization queue, so the returned symbol
      *   may be unbound. It becomes bound when the queue is processed [drainDeserializationQueue].
      * - After [finalizeIrLinkage]: the queue is processed immediately, so the returned symbol is bound.
      *
-     * @return The symbol, or `null` if none of the modules contains a declaration with the given [signature].
+     * @return The symbol, or `null` if none of the modules contains a declaration with the given [signatureAndKind].
      */
-    fun getSymbolAndPutIntoQueue(signature: IdSignature, kind: BinarySymbolData.SymbolKind): IrSymbol? {
+    fun getSymbolAndPutIntoQueue(signatureAndKind: SignatureAndKind): IrSymbol? {
         state.checkInitializationCompleted()
 
-        val symbol = findAndEnqueueSymbolOrNull(signature and kind)
+        val symbol = findAndEnqueueSymbolOrNull(signatureAndKind)
         if (symbol != null && state.isFinalized) deserializationQueue.drain()
 
         return symbol
@@ -356,8 +317,6 @@ abstract class KotlinIrLinker(
                 moduleDeserializersByPackageName.putToMultiMap(packageName, deserializer)
             }
         }
-
-        moduleDependencyTracker.addModuleForTracking(module = deserializer.moduleFragment)
 
         return deserializer
     }

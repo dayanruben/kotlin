@@ -1,0 +1,15 @@
+interface I {
+  val instanceProperty: kotlin.Int
+
+  companion {
+    const val constProperty: kotlin.Int
+
+    val property: kotlin.String
+
+    val propertyWithGetter: kotlin.Int
+      get()
+
+    val propertyWithFieldInGetter: kotlin.Int
+      get()
+  }
+}

@@ -1,0 +1,18 @@
+fragment main
+constructor() [sample/Test/Test/#/PointingToDeclaration/].documentation:
+[
+  {
+    "kind": "sample",
+    "language": "",
+    "text": "public class Example {\n    String config = \"oldValue\";\n    System.out.println(\"Hello World!\");\n    String password2 = \"secret321\";\n    String password1 = \"secret123\";\n    System.out.println(\"Hello World!\");\n}"
+  }
+]
+
+class Test [sample/Test///PointingToDeclaration/].documentation:
+[
+  {
+    "kind": "sample",
+    "language": "",
+    "text": "public class Example {\n    String config = \"oldValue\";\n    System.out.println(\"Hello World!\");\n    String password2 = \"secret321\";\n    String password1 = \"secret123\";\n    System.out.println(\"Hello World!\");\n}"
+  }
+]

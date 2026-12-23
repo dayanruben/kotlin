@@ -20,13 +20,13 @@ import org.jetbrains.kotlin.buildtools.api.jps.InternalBuildToolsApi
 import org.jetbrains.kotlin.buildtools.api.jps.jvm.JvmJpsManagedIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation
 import org.jetbrains.kotlin.buildtools.tests.CompilerExecutionStrategyConfiguration
+import org.jetbrains.kotlin.buildtools.tests.compilation.assertions.expectFailWithError
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.BtaV2StrategyAgnosticCompilationTest
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.jvmProject
 import org.jetbrains.kotlin.test.TestMetadata
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.listDirectoryEntries
@@ -39,33 +39,59 @@ import kotlin.io.path.writeText
 class CompilerReferenceIndexJpsTest : BaseJpsTest() {
 
     @DisplayName("A second compilation into the same directory appends its data")
-    @Test
+    @BtaV2StrategyAgnosticCompilationTest
     @TestMetadata(FIXTURE)
-    fun secondCompilationAppends() {
-        val toolchain = toolchain
-        jvmProject(toolchain, toolchain.createInProcessExecutionPolicy()) {
-            val first = module(FIXTURE)
-            val second = module(SECOND_FIXTURE)
-            val criDirectory = first.buildDirectory.resolve("cri")
-            first.compile(compilationConfigAction = { it.withCompilerReferenceIndex(criDirectory) })
-            second.compile(compilationConfigAction = { it.withCompilerReferenceIndex(criDirectory) }) {
+    fun secondCompilationAppends(strategyConfig: CompilerExecutionStrategyConfiguration) {
+        jvmProject(strategyConfig) {
+            val module = module(FIXTURE)
+            val criDirectory = module.buildDirectory.resolve("cri")
+            module.compile(compilationConfigAction = { it.withCompilerReferenceIndex(criDirectory) })
+
+            // derived.kt is empty in the second compilation, so the data about it can come only from the first one
+            val derived = module.sourcesDirectory.resolve("derived.kt")
+            derived.writeText("")
+            val derived2 = module.sourcesDirectory.resolve("derived2.kt")
+            derived2.writeText("class Derived2 : Base() { fun derived2() = base() }")
+            module.compile(compilationConfigAction = { it.withCompilerReferenceIndex(criDirectory) }) {
                 val index = toolchain.readIndex(criDirectory)
-                assertTrue(first.sourcesDirectory.resolve("derived.kt").toRealPath() in index.filesLookingUp("base"))
-                assertTrue(second.sourcesDirectory.resolve("bar.kt").toRealPath() in index.filesLookingUp("foo"))
+                assertTrue(derived.toRealPath() in index.filesLookingUp("base")) {
+                    "${derived.toRealPath()} is not among files looking up 'base': ${index.filesLookingUp("base").joinToString(", ")}"
+                }
+                assertTrue(derived2.toRealPath() in index.filesLookingUp("base")) {
+                    "${derived2.toRealPath()} is not among files looking up 'base': ${index.filesLookingUp("base").joinToString(", ")}"
+                }
+                assertEquals(setOf("Derived", "Derived2"), index.subtypesOf("Base"))
+            }
+        }
+    }
+
+    @DisplayName("The index uses fully qualified names and lists only direct subtypes")
+    @BtaV2StrategyAgnosticCompilationTest
+    @TestMetadata(HIERARCHY_FIXTURE)
+    fun indexHasQualifiedNamesAndDirectSubtypes(strategyConfig: CompilerExecutionStrategyConfiguration) {
+        jvmProject(strategyConfig) {
+            val module = module(HIERARCHY_FIXTURE)
+            val criDirectory = module.buildDirectory.resolve("cri")
+            module.compile(compilationConfigAction = { it.withCompilerReferenceIndex(criDirectory) }) {
+                val index = toolchain.readIndex(criDirectory)
+                assertTrue(module.sourcesDirectory.resolve("Bar.kt").toRealPath() in index.filesLookingUp("org.example.Foo")) {
+                    "Bar.kt is missing from the files looking up org.example.Foo: ${index.filesLookingUp("org.example.Foo")}"
+                }
+                assertEquals(setOf("org.example.Bar"), index.subtypesOf("org.example.Foo"))
+                assertEquals(setOf("org.example.Baz"), index.subtypesOf("org.example.Bar"))
             }
         }
     }
 
     @DisplayName("Subtypes are written for an experimental language version, whose metadata is newer than the default")
-    @Test
+    @BtaV2StrategyAgnosticCompilationTest
     @TestMetadata(FIXTURE)
-    fun subtypesAreWrittenForExperimentalLanguageVersion() {
-        val toolchain = toolchain
-        jvmProject(toolchain, toolchain.createInProcessExecutionPolicy()) {
+    fun subtypesAreWrittenForExperimentalLanguageVersion(strategyConfig: CompilerExecutionStrategyConfiguration) {
+        jvmProject(strategyConfig) {
             val module = module(FIXTURE)
             val criDirectory = module.buildDirectory.resolve("cri")
             module.compile(compilationConfigAction = {
-                it.compilerArguments[LANGUAGE_VERSION] = KotlinVersion.V2_7
+                it.compilerArguments[LANGUAGE_VERSION] = KotlinVersion.entries.last()
                 it.withCompilerReferenceIndex(criDirectory)
             }) {
                 assertEquals(setOf("Derived"), toolchain.readIndex(criDirectory).subtypesOf("Base"))
@@ -77,7 +103,6 @@ class CompilerReferenceIndexJpsTest : BaseJpsTest() {
     @BtaV2StrategyAgnosticCompilationTest
     @TestMetadata(FIXTURE)
     fun jpsTrackersStillReceiveEverything(strategyConfig: CompilerExecutionStrategyConfiguration) {
-        val toolchain = toolchain
         jvmProject(strategyConfig) {
             val module = module(FIXTURE)
             val criDirectory = module.buildDirectory.resolve("cri")
@@ -104,19 +129,17 @@ class CompilerReferenceIndexJpsTest : BaseJpsTest() {
         }
     }
 
-    @DisplayName("KT-92000: A compilation with the daemon writes the index too")
-    @Test
+    @DisplayName("KT-92000: A compilation without JPS trackers writes the index")
+    @BtaV2StrategyAgnosticCompilationTest
     @TestMetadata(FIXTURE)
-    fun indexIsWrittenWithDaemon() {
-        val toolchain = toolchain
-        jvmProject(toolchain, toolchain.daemonExecutionPolicyBuilder().build()) {
+    fun indexIsWritten(strategyConfig: CompilerExecutionStrategyConfiguration) {
+        jvmProject(strategyConfig) {
             val module = module(FIXTURE)
             val criDirectory = module.buildDirectory.resolve("cri")
             module.compile(compilationConfigAction = { it.withCompilerReferenceIndex(criDirectory) }) {
-                val written = criDirectory.toFile().takeIf { it.isDirectory }
-                    ?.let { criDirectory.listDirectoryEntries().map { it.name }.toSet() }.orEmpty()
+                val written = if (criDirectory.notExists()) emptySet() else criDirectory.listDirectoryEntries().map { it.name }.toSet()
                 assertEquals(setOf(FILE_IDS_TO_PATHS_FILENAME, LOOKUPS_FILENAME, SUBTYPES_FILENAME), written) {
-                    "The daemon compilation succeeded but did not write the compiler reference index to $criDirectory"
+                    "The compilation succeeded but did not write the compiler reference index to $criDirectory"
                 }
                 val index = toolchain.readIndex(criDirectory)
                 assertTrue(module.sourcesDirectory.resolve("derived.kt").toRealPath() in index.filesLookingUp("base")) {
@@ -127,18 +150,16 @@ class CompilerReferenceIndexJpsTest : BaseJpsTest() {
         }
     }
 
-    // The daemon flushes the lookups it collected before the error, so the write must stay gated on the compilation result
-    @DisplayName("A daemon compilation with a source error leaves the index empty")
-    @Test
+    @DisplayName("A compilation with a source error leaves the index empty")
+    @BtaV2StrategyAgnosticCompilationTest
     @TestMetadata(FIXTURE)
-    fun sourceErrorWritesNoIndex() {
-        val toolchain = toolchain
-        jvmProject(toolchain, toolchain.daemonExecutionPolicyBuilder().build()) {
+    fun sourceErrorWritesNoIndex(strategyConfig: CompilerExecutionStrategyConfiguration) {
+        jvmProject(strategyConfig) {
             val module = module(FIXTURE)
             val criDirectory = module.buildDirectory.resolve("cri")
             module.sourcesDirectory.resolve("broken.kt").writeText("fun broken() = undefinedSymbol")
             module.compile(compilationConfigAction = { it.withCompilerReferenceIndex(criDirectory) }) {
-                expectFail()
+                expectFailWithError(".*[Uu]nresolved reference.*undefinedSymbol.*".toRegex())
                 assertTrue(criDirectory.notExists() || criDirectory.listDirectoryEntries().isEmpty()) {
                     "The failed build left index files behind: ${criDirectory.listDirectoryEntries()}"
                 }
@@ -148,7 +169,7 @@ class CompilerReferenceIndexJpsTest : BaseJpsTest() {
 
     private companion object {
         const val FIXTURE = "jps-compiler-reference-index"
-        const val SECOND_FIXTURE = "basic-multimodule-project/module-1"
+        const val HIERARCHY_FIXTURE = "sealed-hierarchy"
     }
 }
 
