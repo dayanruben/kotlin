@@ -22,9 +22,7 @@ import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
 import org.jetbrains.kotlin.fir.declarations.utils.correspondingValueParameterFromPrimaryConstructor
 import org.jetbrains.kotlin.fir.declarations.utils.isData
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
-import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
 import org.jetbrains.kotlin.fir.expressions.FirStatement
-import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
 import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
 import org.jetbrains.kotlin.fir.resolve.toSymbol
@@ -218,6 +216,15 @@ object FirOptInUsageBaseChecker {
     fun FirClassLikeSymbol<*>.isExperimentalMarker(session: FirSession): Boolean =
         this is FirRegularClassSymbol && hasAnnotationWithClassId(OptInNames.REQUIRES_OPT_IN_CLASS_ID, session)
 
+    // If the LF is enabled, loadExperimentalities already loads them.
+    context(context: CheckerContext)
+    fun FirBasedSymbol<*>.loadExperimentalitiesIfJavaRecordComponent(): Set<Experimentality> {
+        if (!isImplicitJavaRecordComponentAccessor || LanguageFeature.ReportMissingDiagnosticsOnJavaDeclarations.isEnabled()) {
+            return emptySet()
+        }
+        return SmartSet.create<Experimentality>().also { loadExperimentalitiesFromAnnotationTo(context.session, it, fromSupertype = false) }
+    }
+
     context(context: CheckerContext)
     private fun FirBasedSymbol<*>.loadExperimentalities(
         knownExperimentalities: SmartSet<Experimentality>?,
@@ -241,7 +248,9 @@ object FirOptInUsageBaseChecker {
             }
         }
 
-        loadExperimentalitiesFromAnnotationTo(session, result, fromSupertype)
+        if (!isImplicitJavaRecordComponentAccessor || LanguageFeature.ReportMissingDiagnosticsOnJavaDeclarations.isEnabled()) {
+            loadExperimentalitiesFromAnnotationTo(session, result, fromSupertype)
+        }
 
         if (hasAnnotationWithClassId(OptInNames.WAS_EXPERIMENTAL_CLASS_ID, session)) {
             val accessibility = checkSinceKotlinVersionAccessibility()
@@ -325,11 +334,16 @@ object FirOptInUsageBaseChecker {
         result: SmartSet<Experimentality>,
         visited: MutableSet<FirBasedSymbol<*>> = mutableSetOf(),
     ) {
-        if (this !is ConeClassLikeType) return
-        lookupTag.toSymbol()?.loadExperimentalities(
+        val type = when {
+            // The upper bound of a raw type is star-projected, so the bounds of its type parameters are not reported.
+            this is ConeFlexibleType && LanguageFeature.ReportMissingDiagnosticsOnJavaDeclarations.isEnabled() -> upperBound
+            else -> this
+        }
+        if (type !is ConeClassLikeType) return
+        type.lookupTag.toSymbol()?.loadExperimentalities(
             result, visited, fromSetter = false, fromSupertype = false
         )
-        fullyExpandedType().typeArguments.forEach {
+        type.fullyExpandedType().typeArguments.forEach {
             if (!it.isStarProjection) it.type?.addExperimentalities(result, visited)
         }
     }
@@ -547,15 +561,6 @@ object FirOptInUsageBaseChecker {
             }
         }
         return false
-    }
-
-    private fun FirAnnotationCall.getMarkerArgumentsSources(): List<KtSourceElement?> {
-        val annotationClasses = this.findArgumentByName(OPT_IN_ANNOTATION_CLASS)
-        val markerArgumentsSources =
-            if (annotationClasses is FirVarargArgumentsExpression) annotationClasses.arguments.map { it.source } else listOfNotNull(
-                annotationClasses?.source
-            )
-        return markerArgumentsSources
     }
 
     private val LEVEL = Name.identifier("level")

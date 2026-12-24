@@ -23,14 +23,22 @@ internal abstract class KgpCommonToolArgumentsBuilder(
     val level: BtaArgumentLevel,
 ) : CommonToolArguments.Builder, Serializable {
     private val values = LinkedHashMap<BtaArgumentId, BtaArgumentValue>()
-    private val commandLineArgumentBatches = ArrayList<List<String>>()
+    private val recordedCommandLineArguments = ArrayList<String>()
 
     internal val typedValues: Map<BtaArgumentId, BtaArgumentValue> get() = values
 
     /**
-     * Arguments passed to [applyCommandLineArguments], one element per call, in the order of calls.
+     * Arguments passed to [applyCommandLineArguments], concatenated in the order of calls.
      */
-    internal val commandLineArguments: List<List<String>> get() = commandLineArgumentBatches
+    internal val commandLineArguments: List<String> get() = recordedCommandLineArguments
+
+    /**
+     * Replaces all the arguments recorded by [applyCommandLineArguments] with [arguments].
+     */
+    internal fun replaceCommandLineArguments(arguments: List<String>) {
+        recordedCommandLineArguments.clear()
+        recordedCommandLineArguments += arguments
+    }
 
     private fun argumentId(key: Any): BtaArgumentId {
         val keyLevel = BtaArgumentLevel.of(key)
@@ -62,6 +70,10 @@ internal abstract class KgpCommonToolArgumentsBuilder(
     override fun <V> get(key: CommonToolArguments.CommonToolArgument<V>): V = getArgument(key)
     override fun <V> set(key: CommonToolArguments.CommonToolArgument<V>, value: V) = setArgument(key, value)
 
+    /** Returns the value of [key] if it was set, otherwise [defaultValue]. */
+    fun <V> getOrDefault(key: CommonToolArguments.CommonToolArgument<V>, defaultValue: V): V =
+        if (isSet(key)) getArgument(key) else defaultValue
+
     @Deprecated(DEPRECATED_CONTAINS, ReplaceWith("isSet(key)"), level = DeprecationLevel.ERROR)
     override fun contains(key: CommonToolArguments.CommonToolArgument<*>): Boolean = isSet(key)
 
@@ -87,10 +99,13 @@ internal abstract class KgpCommonToolArgumentsBuilder(
 
     /**
      * Records the command-line [arguments] without parsing them: parsing requires the Build Tools API implementation.
+     *
+     * Unlike in the Build Tools API implementation builders, arguments of consecutive calls are concatenated
+     * and applied by [applyTo] at once, so repeated array arguments accumulate as on the compiler command line.
      */
     @DelicateBuildToolsApi
     override fun applyCommandLineArguments(arguments: List<String>) {
-        if (arguments.isNotEmpty()) commandLineArgumentBatches += arguments.toList()
+        recordedCommandLineArguments += arguments
     }
 
     override fun equals(other: Any?): Boolean =
@@ -98,13 +113,13 @@ internal abstract class KgpCommonToolArgumentsBuilder(
                 other.javaClass == javaClass &&
                 other.level == level &&
                 other.values == values &&
-                other.commandLineArgumentBatches == commandLineArgumentBatches
+                other.recordedCommandLineArguments == recordedCommandLineArguments
 
     override fun hashCode(): Int =
-        31 * (31 * (31 * javaClass.hashCode() + level.hashCode()) + values.hashCode()) + commandLineArgumentBatches.hashCode()
+        31 * (31 * (31 * javaClass.hashCode() + level.hashCode()) + values.hashCode()) + recordedCommandLineArguments.hashCode()
 
     override fun toString(): String =
-        "${javaClass.simpleName}($level, $values, $commandLineArgumentBatches)"
+        "${javaClass.simpleName}($level, $values, $recordedCommandLineArguments)"
 }
 
 internal abstract class KgpCommonCompilerArgumentsBuilder(
@@ -112,6 +127,10 @@ internal abstract class KgpCommonCompilerArgumentsBuilder(
 ) : KgpCommonToolArgumentsBuilder(level), CommonCompilerArguments.Builder {
     override fun <V> get(key: CommonCompilerArguments.CommonCompilerArgument<V>): V = getArgument(key)
     override fun <V> set(key: CommonCompilerArguments.CommonCompilerArgument<V>, value: V) = setArgument(key, value)
+
+    /** Returns the value of [key] if it was set, otherwise [defaultValue]. */
+    fun <V> getOrDefault(key: CommonCompilerArguments.CommonCompilerArgument<V>, defaultValue: V): V =
+        if (isSet(key)) getArgument(key) else defaultValue
 
     @Deprecated(DEPRECATED_CONTAINS, ReplaceWith("isSet(key)"), level = DeprecationLevel.ERROR)
     override fun contains(key: CommonCompilerArguments.CommonCompilerArgument<*>): Boolean = isSet(key)
@@ -122,6 +141,10 @@ internal class KgpJvmCompilerArgumentsBuilder :
     JvmCompilerArguments.Builder {
     override fun <V> get(key: JvmCompilerArguments.JvmCompilerArgument<V>): V = getArgument(key)
     override fun <V> set(key: JvmCompilerArguments.JvmCompilerArgument<V>, value: V) = setArgument(key, value)
+
+    /** Returns the value of [key] if it was set, otherwise [defaultValue]. */
+    fun <V> getOrDefault(key: JvmCompilerArguments.JvmCompilerArgument<V>, defaultValue: V): V =
+        if (isSet(key)) getArgument(key) else defaultValue
 
     @Deprecated(DEPRECATED_CONTAINS, ReplaceWith("isSet(key)"), level = DeprecationLevel.ERROR)
     override fun contains(key: JvmCompilerArguments.JvmCompilerArgument<*>): Boolean = isSet(key)

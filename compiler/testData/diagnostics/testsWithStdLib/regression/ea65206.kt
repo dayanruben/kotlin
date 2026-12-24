@@ -4,7 +4,7 @@ class A {
 
     // Here we got an exception during type comparison
     fun foo(){
-        x.add {}
+        x.add <!WRONG_NUMBER_OF_TYPE_ARGUMENTS!>{}<!>
     }
 
 }

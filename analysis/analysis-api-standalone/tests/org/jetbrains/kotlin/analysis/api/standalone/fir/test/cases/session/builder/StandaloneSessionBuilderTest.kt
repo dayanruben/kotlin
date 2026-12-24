@@ -7,6 +7,7 @@
 
 package org.jetbrains.kotlin.analysis.api.standalone.fir.test.cases.session.builder
 
+import com.intellij.mock.MockVirtualFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.*
 import com.intellij.psi.impl.file.impl.JavaFileManager
@@ -14,7 +15,6 @@ import com.intellij.psi.impl.source.PsiClassReferenceType
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.LightVirtualFile
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
-import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
 import org.jetbrains.kotlin.analysis.api.KaNonPublicApi
 import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.javaInterop.asPsiClass
@@ -36,45 +36,47 @@ import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaStandardTypeClassIds
 import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.fullyExpandedType
+import org.jetbrains.kotlin.analysis.decompiler.psi.BuiltinsVirtualFileProvider
+import org.jetbrains.kotlin.analysis.project.structure.builder.KtLibraryModuleBuilder
 import org.jetbrains.kotlin.analysis.project.structure.builder.buildKtLibraryModule
 import org.jetbrains.kotlin.analysis.project.structure.builder.buildKtSdkModule
 import org.jetbrains.kotlin.analysis.project.structure.builder.buildKtSourceModule
-import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.cli.create
 import org.jetbrains.kotlin.cli.jvm.compiler.CliVirtualFileFinderFactory
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCliJavaFileManagerImpl
 import org.jetbrains.kotlin.cli.jvm.index.JavaRootRegistry
 import org.jetbrains.kotlin.cli.jvm.modules.CliJavaModuleFinder
 import org.jetbrains.kotlin.cli.jvm.modules.JavaModuleGraph
+import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.idea.KotlinFileType
 import org.jetbrains.kotlin.light.classes.symbol.withMultiplatformLightClassSupport
 import org.jetbrains.kotlin.load.kotlin.VirtualFileFinderFactory
-import org.jetbrains.kotlin.name.CallableId
-import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
-import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.name.StandardClassIds
+import org.jetbrains.kotlin.name.*
 import org.jetbrains.kotlin.platform.CommonPlatforms
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.js.JsPlatforms
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
 import org.jetbrains.kotlin.psi.*
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
+import org.jetbrains.kotlin.serialization.deserialization.builtins.BuiltInSerializerProtocol
 import org.jetbrains.kotlin.storage.LockBasedStorageManager
 import org.jetbrains.kotlin.test.MockLibraryUtil
 import org.jetbrains.kotlin.test.testFramework.runWriteAction
 import org.jetbrains.kotlin.utils.addToStdlib.requireIsInstance
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.nio.file.Paths
+import kotlin.io.path.createDirectory
 import kotlin.io.path.nameWithoutExtension
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(KaExperimentalApi::class, KaImplementationDetail::class)
+@OptIn(KaExperimentalApi::class)
 class StandaloneSessionBuilderTest : AbstractStandaloneTest() {
     override val suiteName: Path
         get() = Paths.get("sessionBuilder")
@@ -248,8 +250,83 @@ class StandaloneSessionBuilderTest : AbstractStandaloneTest() {
         }
     }
 
+    // `compileCommonKlib` produces an unpacked KLib, i.e. a directory.
     @Test
-    fun testResolveAgainstCommonKlib() {
+    fun testResolveAgainstCommonKlib() = checkResolveAgainstCommonKlib { klib, _ ->
+        addBinaryRoot(klib)
+    }
+
+    @Test
+    fun testResolveAgainstPackedCommonKlib() = checkResolveAgainstCommonKlib { klib, _ ->
+        addBinaryRoot(packKlib(klib))
+    }
+
+    @Test
+    fun testResolveAgainstCommonKlibVirtualFile() = checkResolveAgainstCommonKlib { klib, toVirtualFile ->
+        // A directory in the local file system.
+        addBinaryVirtualFile(toVirtualFile(klib))
+    }
+
+    @Test
+    fun testResolveAgainstPackedCommonKlibVirtualFile() = checkResolveAgainstCommonKlib { klib, toVirtualFile ->
+        // The root of the KLib archive in the JAR file system.
+        addBinaryVirtualFile(toVirtualFile(packKlib(klib)))
+    }
+
+    // The same KLib must be loaded only once, otherwise its declarations are ambiguous.
+    @Test
+    fun testResolveAgainstCommonKlibPathAndVirtualFile() = checkResolveAgainstCommonKlib { klib, toVirtualFile ->
+        addBinaryRoot(klib)
+        addBinaryVirtualFile(toVirtualFile(klib))
+    }
+
+    @Test
+    fun testResolveAgainstPackedCommonKlibPathAndVirtualFile() = checkResolveAgainstCommonKlib { klib, toVirtualFile ->
+        val packedKlib = packKlib(klib)
+        addBinaryRoot(packedKlib)
+        addBinaryVirtualFile(toVirtualFile(packedKlib))
+    }
+
+    // The OS resolves `..` after following symlinks, so the KLib must be loaded from the path root as given, not from a normalized path.
+    @Test
+    @DisabledOnOs(OS.WINDOWS, disabledReason = "Windows resolves `..` before following symlinks")
+    fun testResolveAgainstCommonKlibPathThroughSymlink() = checkResolveAgainstCommonKlib { klib, _ ->
+        val link = createSymbolicLinkOrSkip(tempDir.resolve("link"), klib.resolveSibling("nested").createDirectory())
+        addBinaryRoot(link.resolve("..").resolve(klib.fileName))
+    }
+
+    // A symlink to the KLib is the same KLib, so it must be loaded only once.
+    @Test
+    fun testResolveAgainstCommonKlibSymlinkPathAndVirtualFile() = checkResolveAgainstCommonKlib { klib, toVirtualFile ->
+        addBinaryRoot(createSymbolicLinkOrSkip(tempDir.resolve("link"), klib))
+        addBinaryVirtualFile(toVirtualFile(klib))
+    }
+
+    // The KLib must be loaded only once even if its path root is not normalized.
+    @Test
+    fun testResolveAgainstCommonKlibNonNormalizedPathAndVirtualFile() = checkResolveAgainstCommonKlib { klib, toVirtualFile ->
+        addBinaryRoot(klib.parent.resolve("..").resolve(klib.parent.fileName).resolve(klib.fileName))
+        addBinaryVirtualFile(toVirtualFile(klib))
+    }
+
+    // An in-memory root has no path, so it cannot be loaded as a KLib and must be skipped.
+    @Test
+    fun testResolveAgainstCommonKlibVirtualFileWithInMemoryRoot() = checkResolveAgainstCommonKlib { klib, toVirtualFile ->
+        addBinaryVirtualFile(toVirtualFile(klib))
+        addBinaryVirtualFile(MockVirtualFileSystem().file("inMemory/default/manifest", "").root.findChild("inMemory")!!)
+    }
+
+    // A root that doesn't exist must not hide an existing root with the same normalized path.
+    @Test
+    fun testResolveAgainstCommonKlibWithNonExistentPath() = checkResolveAgainstCommonKlib { klib, _ ->
+        val realKlib = klib.toRealPath()
+        addBinaryRoot(realKlib.resolveSibling("missing").resolve("..").resolve(realKlib.fileName))
+        addBinaryRoot(realKlib)
+    }
+
+    private fun checkResolveAgainstCommonKlib(
+        addKlib: KtLibraryModuleBuilder.(klib: Path, toVirtualFile: (Path) -> VirtualFile) -> Unit,
+    ) {
         val root = "resolveAgainstCommonKLib"
         lateinit var sourceModule: KaSourceModule
         val session = buildStandaloneAnalysisAPISession(disposable) {
@@ -257,8 +334,9 @@ class StandaloneSessionBuilderTest : AbstractStandaloneTest() {
                 platform = CommonPlatforms.defaultCommonPlatform
                 val kLib = addModule(
                     buildKtLibraryModule {
-                        val compiledKLibRoot = compileCommonKlib(testDataPath(root).resolve("klibSrc"), tempDir)
-                        addBinaryRoot(compiledKLibRoot)
+                        addKlib(compileCommonKlib(testDataPath(root).resolve("klibSrc"), tempDir)) { path ->
+                            StandaloneProjectFactory.getVirtualFilesForLibraryRoots(listOf(path), coreApplicationEnvironment).single()
+                        }
                         platform = CommonPlatforms.defaultCommonPlatform
                         libraryName = "klib"
                     }
@@ -276,7 +354,13 @@ class StandaloneSessionBuilderTest : AbstractStandaloneTest() {
         val ktFile = session.modulesWithFiles.getValue(sourceModule).single() as KtFile
 
         val ktCallExpression = ktFile.findDescendantOfType<KtCallExpression>()!!
-        ktCallExpression.assertIsSuccessfulCallOf(CallableId(FqName("commonKLib"), Name.identifier("commonKLibFunction")))
+        val callableId = CallableId(FqName("commonKLib"), Name.identifier("commonKLibFunction"))
+        ktCallExpression.assertIsSuccessfulCallOf(callableId)
+
+        // Call resolution tolerates duplicate KLibs, as it discards equivalent candidates, so the symbols are checked directly.
+        analyze(ktFile) {
+            assertEquals(1, findTopLevelCallables(callableId.packageName, callableId.callableName).count())
+        }
     }
 
     @Test
@@ -899,6 +983,77 @@ class StandaloneSessionBuilderTest : AbstractStandaloneTest() {
         requireIsInstance<KaNotUnderContentRootModule>(contextModule)
         Assertions.assertNull(contextModule.file)
         assertEquals(CommonPlatforms.defaultCommonPlatform, contextModule.targetPlatform)
+    }
+
+    /**
+     * A built-in declaration should belong to the built-ins module of the use-site module's platform, because the use-site session
+     * resolves built-ins from that module. Without a use-site module, the platform of `buildKtModuleProvider` is used.
+     */
+    @Test
+    fun testBuiltinsModulePlatform() {
+        val jsModule = buildJsModuleWithJvmDefaultPlatform()
+        val intPsi = findBuiltinsIntPsi(jsModule)
+
+        val useSiteBuiltinsModule = intPsi.kaModule(useSiteModule = jsModule)
+        requireIsInstance<KaBuiltinsModule>(useSiteBuiltinsModule)
+        assertEquals(JsPlatforms.defaultJsPlatform, useSiteBuiltinsModule.targetPlatform)
+
+        val defaultBuiltinsModule = intPsi.kaModule(useSiteModule = null)
+        requireIsInstance<KaBuiltinsModule>(defaultBuiltinsModule)
+        assertEquals(JvmPlatforms.defaultJvmPlatform, defaultBuiltinsModule.targetPlatform)
+    }
+
+    /**
+     * The symbol of a built-in declaration's PSI should come from the built-ins module which the use-site session resolves built-ins
+     * from.
+     */
+    @Test
+    fun testBuiltinsSymbolFromPsi() {
+        val jsModule = buildJsModuleWithJvmDefaultPlatform()
+        val intPsi = findBuiltinsIntPsi(jsModule)
+
+        analyze(jsModule) {
+            val resolvedModule = findClass(StandardClassIds.Int)?.containingModule ?: error("Cannot find `kotlin.Int`")
+            requireIsInstance<KaBuiltinsModule>(resolvedModule)
+            assertEquals(JsPlatforms.defaultJsPlatform, resolvedModule.targetPlatform)
+
+            val psiModule = intPsi.classSymbol?.containingModule ?: error("Cannot find the symbol of the `kotlin.Int` PSI")
+            assertEquals(resolvedModule, psiModule)
+        }
+    }
+
+    /**
+     * Builds a session with a single JS source module without a stdlib, so that built-ins are resolved from the built-ins module. The
+     * platform of `buildKtModuleProvider` is the JVM.
+     */
+    private fun buildJsModuleWithJvmDefaultPlatform(): KaSourceModule {
+        lateinit var jsModule: KaSourceModule
+        buildStandaloneAnalysisAPISession(disposable) {
+            buildKtModuleProvider {
+                platform = JvmPlatforms.defaultJvmPlatform
+                jsModule = addModule(
+                    buildKtSourceModule {
+                        addSourceRoot(testDataPath("builtinsModule"))
+                        platform = JsPlatforms.defaultJsPlatform
+                        moduleName = "main"
+                    }
+                )
+            }
+        }
+        return jsModule
+    }
+
+    /**
+     * Finds `kotlin.Int` in the decompiled built-ins file. The built-in symbols of the Standalone API have no PSI, as they are deserialized
+     * without stubs.
+     */
+    @OptIn(KtPlatformInterface::class)
+    private fun findBuiltinsIntPsi(module: KaModule): KtClassOrObject {
+        val builtinsFileName = BuiltInSerializerProtocol.getBuiltInsFileName(StandardClassIds.BASE_KOTLIN_PACKAGE)
+        val builtinsVirtualFile = BuiltinsVirtualFileProvider.getInstance().getBuiltinVirtualFiles().single { it.name == builtinsFileName }
+        val builtinsFile = PsiManager.getInstance(module.project).findFile(builtinsVirtualFile) as KtFile
+        val intName = StandardClassIds.Int.shortClassName.asString()
+        return builtinsFile.declarations.filterIsInstance<KtClassOrObject>().single { it.name == intName }
     }
 
     /**

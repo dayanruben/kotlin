@@ -257,6 +257,7 @@ object NativeTestSupport {
         // Compute tests timeouts with regard to already calculated properties that may affect execution time
         output += computeTimeouts(enforcedProperties, output)
         output += computePlatformLibs(enforcedProperties)
+        output += computeCompressedRefs(enforcedProperties)
 
         return nativeTargets
     }
@@ -303,9 +304,11 @@ object NativeTestSupport {
         ClassLevelProperty.GC_SCHEDULER.readValueOrNull(enforcedProperties, GCSchedulerType.values()).let { GCScheduler(it) }
 
     private fun computeBinaryOptions(enforcedProperties: EnforcedProperties): ExplicitBinaryOptions =
-        ClassLevelProperty.BINARY_OPTIONS.readValue(
-            enforcedProperties, { it.split(",") }, emptyList()
-        ).let(::ExplicitBinaryOptions)
+        ExplicitBinaryOptions(
+            ClassLevelProperty.BINARY_OPTIONS.readValue(
+                enforcedProperties, { it.split(",") }, emptyList()
+            )
+        )
 
     private fun computeAllocator(enforcedProperties: EnforcedProperties): Allocator {
         val paged = ClassLevelProperty.PAGED_ALLOCATOR.readValue(
@@ -462,6 +465,15 @@ object NativeTestSupport {
             false -> PlatformLibs.NO_DEFAULT_LIBS
         }
     }
+
+    private fun computeCompressedRefs(enforcedProperties: EnforcedProperties): CompressedRefs =
+        CompressedRefs(
+            ClassLevelProperty.COMPRESSED_REFS.readValue(
+                enforcedProperties,
+                transform = String::toBooleanStrictOrNull,
+                default = null,
+            )
+        )
 
     /*************** Test class settings (for black box tests only) ***************/
 

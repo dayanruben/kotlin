@@ -602,6 +602,7 @@ enum class LanguageFeature(
 
     // 2.7
     ProhibitJvmStaticInAnnotations(sinceVersion = KOTLIN_2_7, enabledInProgressiveMode = true, issue = "KTLC-440"),
+    ReportMissingDiagnosticsOnJavaDeclarations(sinceVersion = KOTLIN_2_7, enabledInProgressiveMode = true, issue = "KTLC-441"),
 
     // End of 2.* language features --------------------------------------------------
 

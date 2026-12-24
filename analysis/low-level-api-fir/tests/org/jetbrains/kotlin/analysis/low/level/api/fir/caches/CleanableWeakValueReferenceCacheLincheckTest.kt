@@ -6,10 +6,13 @@
 package org.jetbrains.kotlin.analysis.low.level.api.fir.caches
 
 import org.jetbrains.kotlin.analysis.low.level.api.fir.LINCHECK_RESOURCE_LOCK
+import org.jetbrains.kotlin.analysis.low.level.api.fir.caches.CleanableWeakValueReferenceCacheLincheckTest.Value
 import org.jetbrains.kotlin.analysis.low.level.api.fir.caches.cleanable.CleanableWeakValueReferenceCache
+import org.jetbrains.kotlin.analysis.low.level.api.fir.caches.cleanable.ValueReferenceCleaner
 import org.jetbrains.kotlinx.lincheck.RandomProvider
 import org.jetbrains.kotlinx.lincheck.annotations.Operation
 import org.jetbrains.kotlinx.lincheck.annotations.Param
+import org.jetbrains.kotlinx.lincheck.annotations.Validate
 import org.jetbrains.kotlinx.lincheck.check
 import org.jetbrains.kotlinx.lincheck.paramgen.ParameterGenerator
 import org.jetbrains.kotlinx.lincheck.paramgen.StringGen
@@ -18,6 +21,8 @@ import org.jetbrains.kotlinx.lincheck.strategy.stress.StressOptions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.ResourceLock
 import java.io.Serializable
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
  * Verifies the linearizability of [CleanableWeakValueReferenceCache]. As the weak value cache only differs from
@@ -25,11 +30,15 @@ import java.io.Serializable
  * the choice of reference and Lincheck tests can be expensive, we avoid a duplicate test for the soft value cache.
  *
  * While this test cannot rely on garbage collector and reference queue semantics to test cleanup after garbage collection, it still
- * verifies that values are cleaned up after they have been removed with [remove] and [put]. We can't check the same for the compute
- * functions as they don't return the removed value.
+ * verifies the cleanup of values which are removed from the cache by its operations:
  *
- * Also, we cannot test that operations returning a new value always return values which haven't been cleaned up yet, because the value
- * might be cleaned up by another thread between the return point of the operation and cleanup checking.
+ * - [put] and [remove] check that the removed value has been cleaned up by the time the operation returns. The compute functions cannot
+ *   check this because they don't return the removed value.
+ * - [everyAddedValueIsEitherCachedOrCleanedUp] checks the final state of each invocation. It covers all operations, including the compute
+ *   functions, and also finds values which have been cleaned up although they are still in the cache.
+ *
+ * We cannot test that operations returning a new value always return values which haven't been cleaned up yet, because the value might be
+ * cleaned up by another thread between the return point of the operation and cleanup checking.
  *
  * Lincheck checks the results of concurrent executions against [SequentialSpecification], not against the cache itself. See its KDoc for
  * the reason.
@@ -44,19 +53,49 @@ import java.io.Serializable
  * - [CleanableWeakValueReferenceCache.keys] is not checked for linearizability because it is only weakly consistent via the underlying
  *   concurrent hash map implementation.
  */
-@Param(name = "value", gen = ValueWithCleanupGenerator::class)
+@Param(name = "value", gen = ValueGenerator::class)
 @ResourceLock(LINCHECK_RESOURCE_LOCK)
 class CleanableWeakValueReferenceCacheLincheckTest {
-    private val cache = CleanableWeakValueReferenceCache<Int, ValueWithCleanup> { it.cleanupMarker }
+    /**
+     * The values which have been added to [cache] in the current invocation, regardless of whether they are still cached. See
+     * [cleanedUpValues] for why the test instance tracks this state.
+     */
+    private val addedValues: MutableSet<Value> = createIdentitySet()
+
+    /**
+     * The values which [cache] has cleaned up in the current invocation.
+     *
+     * The test has to track cleanup in its own instance instead of in the values: Lincheck runs all invocations of a scenario with the
+     * same argument objects, so cleanup state stored in a value in one invocation would still be visible in all later invocations. Such
+     * stale state would hide a cleanup which the cache misses only under a specific interleaving. The test instance, on the other hand, is
+     * created anew for each invocation.
+     *
+     * [addedValues] and this set reference their values strongly, so the values can't be garbage-collected during an invocation. This is
+     * fine: the test doesn't cover cleanup after garbage collection, and Lincheck keeps all arguments strongly reachable anyway.
+     */
+    private val cleanedUpValues: MutableSet<Value> = createIdentitySet()
+
+    private val cleaner = ValueReferenceCleaner<Value> { value ->
+        // The value cannot have been garbage-collected, since Lincheck keeps all arguments strongly reachable.
+        if (value != null) {
+            cleanedUpValues.add(value)
+        }
+    }
+
+    private val cache = CleanableWeakValueReferenceCache<Int, Value> { value ->
+        // The cache requests the cleaner of a value exactly once, when it adds the value.
+        addedValues.add(value)
+        cleaner
+    }
 
     @Operation
-    fun get(key: Int): ValueWithCleanup? = cache[key]
+    fun get(key: Int): Value? = cache[key]
 
     @Operation
     fun computeIfAbsent(
         key: Int,
-        @Param(name = "value") value: ValueWithCleanup,
-    ): ValueWithCleanup = cache.computeIfAbsent(key) { value }
+        @Param(name = "value") value: Value,
+    ): Value = cache.computeIfAbsent(key) { value }
 
     /**
      * Models a computation that replaces the cache's existing value for [key] with [newValue].
@@ -64,29 +103,56 @@ class CleanableWeakValueReferenceCacheLincheckTest {
     @Operation
     fun computeReplaceValue(
         key: Int,
-        @Param(name = "value") newValue: ValueWithCleanup,
-    ): ValueWithCleanup? = cache.compute(key) { _, _ -> newValue }
+        @Param(name = "value") newValue: Value,
+    ): Value? = cache.compute(key) { _, _ -> newValue }
 
     /**
      * Models a computation that keeps the cache's existing value for [key].
      */
     @Operation
-    fun computeKeepValue(key: Int): ValueWithCleanup? = cache.compute(key) { _, existingValue -> existingValue }
+    fun computeKeepValue(key: Int): Value? = cache.compute(key) { _, existingValue -> existingValue }
 
     /**
      * Models a computation that removes the cache's existing value for [key] (if any).
      */
     @Operation
-    fun computeRemoveValue(key: Int): ValueWithCleanup? = cache.compute(key) { _, _ -> null }
+    fun computeRemoveValue(key: Int): Value? = cache.compute(key) { _, _ -> null }
 
     @Operation
     fun put(
         key: Int,
-        @Param(name = "value") value: ValueWithCleanup,
+        @Param(name = "value") value: Value,
     ): RemovalResult? = withRemovalResult { cache.put(key, value) }
 
     @Operation
     fun remove(key: Int): RemovalResult? = withRemovalResult { cache.remove(key) }
+
+    /**
+     * Checks that every value which was added to the cache is either still cached or has been cleaned up, but not both.
+     *
+     * Lincheck calls this function at the end of each invocation, when all operations have finished. No removed value can still be waiting
+     * for its cleanup at that point.
+     */
+    @Validate
+    fun everyAddedValueIsEitherCachedOrCleanedUp() {
+        val cachedValues = cache.values
+        for (value in addedValues) {
+            val isCached = cachedValues.any { it === value }
+            val isCleanedUp = value in cleanedUpValues
+            check(isCached != isCleanedUp) { "$value: isCached = $isCached, isCleanedUp = $isCleanedUp" }
+        }
+    }
+
+    /**
+     * A value of the tested cache. [ValueGenerator] creates a distinct [Value] object for each argument, which [cleanedUpValues] and
+     * [SequentialSpecification] rely on.
+     *
+     * [Value] compares names instead of identities, because Lincheck compares the results of the tested cache with the results of
+     * [SequentialSpecification], which receives copies of the arguments.
+     *
+     * This class implements [Serializable] so that it can be contained in scenarios generated by Lincheck.
+     */
+    data class Value(val name: String) : Serializable
 
     /**
      * [RemovalResult] makes the cleanup state of [value] explicit, allowing Lincheck to detect differences between the cleanup state of a
@@ -97,13 +163,13 @@ class CleanableWeakValueReferenceCacheLincheckTest {
      * This class implements [Serializable] so that it can be contained in scenarios generated by Lincheck.
      */
     data class RemovalResult(
-        val value: ValueWithCleanup,
+        val value: Value,
         val isCleanedUp: Boolean,
     ) : Serializable
 
-    private fun withRemovalResult(operation: () -> ValueWithCleanup?): RemovalResult? {
+    private fun withRemovalResult(operation: () -> Value?): RemovalResult? {
         val value = operation() ?: return null
-        return RemovalResult(value, value.isCleanedUp)
+        return RemovalResult(value, isCleanedUp = value in cleanedUpValues)
     }
 
     /**
@@ -120,31 +186,31 @@ class CleanableWeakValueReferenceCacheLincheckTest {
      * can always report `isCleanedUp = true`:
      *
      * - [put] returns the value which it replaced. The tested cache cleans up the replaced value before it returns, unless the replaced
-     *   value is the very same object as the new value. This cannot happen here, because each [ValueWithCleanup] argument is a distinct
-     *   object which is passed to a single operation, so whenever `put` returns a value, the tested cache has cleaned it up.
+     *   value is the very same object as the new value. This cannot happen here, because each [Value] argument is a distinct object which
+     *   is passed to a single operation, so whenever `put` returns a value, the tested cache has cleaned it up.
      * - [remove] returns the value which it removed. The tested cache always cleans up the removed value before it returns.
      */
     @Suppress("unused") // Lincheck invokes the operations reflectively.
     class SequentialSpecification {
-        private val map = HashMap<Int, ValueWithCleanup>()
+        private val map = HashMap<Int, Value>()
 
-        fun get(key: Int): ValueWithCleanup? = map[key]
+        fun get(key: Int): Value? = map[key]
 
-        fun computeIfAbsent(key: Int, value: ValueWithCleanup): ValueWithCleanup = map.getOrPut(key) { value }
+        fun computeIfAbsent(key: Int, value: Value): Value = map.getOrPut(key) { value }
 
-        fun computeReplaceValue(key: Int, newValue: ValueWithCleanup): ValueWithCleanup {
+        fun computeReplaceValue(key: Int, newValue: Value): Value {
             map[key] = newValue
             return newValue
         }
 
-        fun computeKeepValue(key: Int): ValueWithCleanup? = map[key]
+        fun computeKeepValue(key: Int): Value? = map[key]
 
-        fun computeRemoveValue(key: Int): ValueWithCleanup? {
+        fun computeRemoveValue(key: Int): Value? {
             map.remove(key)
             return null
         }
 
-        fun put(key: Int, value: ValueWithCleanup): RemovalResult? =
+        fun put(key: Int, value: Value): RemovalResult? =
             map.put(key, value)?.let { RemovalResult(it, isCleanedUp = true) }
 
         fun remove(key: Int): RemovalResult? =
@@ -181,11 +247,16 @@ class CleanableWeakValueReferenceCacheLincheckTest {
          * budgets.
          */
         const val INVOCATIONS_PER_ITERATION = 1000
+
+        /**
+         * Creates a thread-safe set which is based on identity, because [Value] compares names.
+         */
+        fun createIdentitySet(): MutableSet<Value> = Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
     }
 }
 
-class ValueWithCleanupGenerator(randomProvider: RandomProvider, configuration: String) : ParameterGenerator<ValueWithCleanup> {
+class ValueGenerator(randomProvider: RandomProvider, configuration: String) : ParameterGenerator<Value> {
     private val stringGenerator: StringGen = StringGen(randomProvider, "")
 
-    override fun generate(): ValueWithCleanup = ValueWithCleanup(stringGenerator.generate())
+    override fun generate(): Value = Value(stringGenerator.generate())
 }
